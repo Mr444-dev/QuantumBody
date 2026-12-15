@@ -2,7 +2,16 @@
 
 **A small, dependency-free 3D rigid-body physics sandbox in modern C++.** QuantumBody is an educational engine prototype built around a fixed-step simulation loop, oriented-box and sphere collision detection, a sequential-impulse contact solver, reproducible scenes, and a lightweight replay viewer.
 
-![Offline replay viewer showing the first frame of the seeded 501-body swarm replay](docs/screenshots/quantumbody-viewer.png)
+What happens in the first two seconds after 500 spheres start falling? Use the recorded states to follow their mean height without building the C++ engine.
+
+![The seed 42 trajectory in a browser with playback controls and the mean height chart](docs/interactive-preview.jpg)
+
+**[Explore the replay](https://portfolio.michaelrusinek.workers.dev/demos/quantumbody/)** · [Case study](https://portfolio.michaelrusinek.workers.dev/work/quantumbody/) · [Browser source](web/)
+
+**Try it.** Orbit the camera, play at quarter speed or step through the 31 stored states. The seed 42 scene has 500 moving bodies and one fixed floor. The chart excludes the floor. The solver runs at 120 Hz and the recording samples every 30 steps. Open another version 1 JSON trajectory to inspect your own run.
+
+From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory web` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.
+
 
 > **Status:** prototype / milestone M1–M4 foundation. The CPU rigid-body path, CLI scenes, seeded replay, per-step timing output, and a small verification suite are implemented. CUDA, fluids, cloth, joints, continuous collision detection, and a full real-time renderer remain future work. An eight-run local timing sample is recorded in [docs/benchmark.md](docs/benchmark.md); it is a reproducible command run, not a controlled cross-machine performance claim.
 
@@ -51,7 +60,7 @@ python -m http.server 8000
 
 Open `http://localhost:8000/web/` and load `trajectory.json` with the file picker. The viewer also accepts `?file=trajectory.json` when the replay sits next to `index.html`.
 
-The screenshot above uses the first frame of the checked-in [501-body seed-42 replay](web/replay-501-seed42.json), which records 31 states across 7.5 simulated seconds. Serve the repository root and open `http://localhost:8000/web/?file=replay-501-seed42.json` to inspect it.
+The viewer starts with the first frame of the checked-in [501-body seed-42 replay](web/replay-501-seed42.json), which records 31 states across 7.5 simulated seconds. Serve the repository root and open `http://localhost:8000/web/?file=replay-501-seed42.json` to inspect it.
 
 ## Example output
 

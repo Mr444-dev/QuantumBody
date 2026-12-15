@@ -1,31 +1,95 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>QuantumBody Replay Lab</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand"><span class="mark">QB</span><div><p class="eyebrow">PHYSICS SANDBOX / REPLAY LAB</p><h1>QuantumBody</h1></div></div>
-      <label class="load-button">Load replay<input id="file" type="file" accept=".json,application/json"></label>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QuantumBody | Michael Rusinek</title>
+    <meta name="description" content="C++20 / Recorded rigid body simulation" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="viewer.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M16 0 31 8 16 16 1 8Z M1 12 16 20 31 12V18L16 26 1 18Z M1 22 16 30 31 22V24L16 32 1 24Z"
+            /></svg
+          >QuantumBody</strong
+        ><span class="tag">C++20 / Recorded rigid body simulation</span
+        ><a href="https://github.com/Mr444-dev/QuantumBody">Source ↗</a>
+      </nav>
     </header>
-    <section class="stage-card">
-      <div class="stage-head"><div><p class="eyebrow">SIMULATION VIEW</p><h2 id="scene-name">No replay loaded</h2></div><div class="live-tag"><i></i><span>DETERMINISTIC REPLAY</span></div></div>
-      <div class="canvas-wrap"><canvas id="view" aria-label="Isometric physics simulation replay"></canvas><div id="empty" class="empty"><div class="empty-icon">◈</div><strong>Load a QuantumBody trajectory</strong><span>Generate one with <code>--trajectory web/trajectory.json</code></span></div></div>
-      <div class="timeline"><button id="play" class="play" disabled aria-label="Play">▶</button><input id="scrub" type="range" min="0" max="0" value="0" disabled><span id="time">0.00s</span></div>
-    </section>
-    <section class="metrics">
-      <article><span class="metric-label">BODIES</span><strong id="body-count">—</strong><small>rigid bodies in replay</small></article>
-      <article><span class="metric-label">FRAMES</span><strong id="frame-count">—</strong><small>recorded simulation states</small></article>
-      <article><span class="metric-label">FIXED STEP</span><strong id="fixed-step">—</strong><small>simulation time increment</small></article>
-      <article><span class="metric-label">SCENE</span><strong id="scene-kind">—</strong><small>seeded C++ scene</small></article>
-    </section>
-    <footer>Built with the QuantumBody C++20 prototype · Isometric replay viewer · No external JavaScript libraries</footer>
-  </main>
-  <script src="viewer.js"></script>
-</body>
+    <main>
+      <div class="row even">
+        <h1 id="scene">Swarm replay</h1>
+        <div class="row">
+          <button id="sample">Seed 42</button><button id="open">Open JSON ↑</button
+          ><input id="file" type="file" accept=".json" hidden />
+        </div>
+      </div>
+      <p role="status" id="status">Loading recorded states…</p>
+      <div class="split">
+        <section class="panel stage">
+          <canvas
+            id="view"
+            aria-label="Projected rigid bodies. Use the camera sliders to rotate and zoom."
+          ></canvas>
+          <div class="row controls">
+            <button id="play" class="primary" disabled>▶ Play</button
+            ><button id="prev" aria-label="Previous state">‹</button
+            ><button id="next" aria-label="Next state">›</button
+            ><input
+              type="range"
+              min="0"
+              max="0"
+              id="scrub"
+              value="0"
+              aria-label="Recorded state"
+            /><code id="time"></code>
+          </div>
+        </section>
+        <aside class="panel">
+          <div class="eyebrow">Trajectory inspector</div>
+          <div class="row even spaced">
+            <div><small>Bodies</small><span class="big" id="count"></span></div>
+            <div><small>State</small><span class="big" id="frame"></span></div>
+          </div>
+          <small>Mean dynamic height</small>
+          <div class="row"><h2 id="height"></h2></div>
+          <svg
+            viewBox="0 0 300 92"
+            id="chart"
+            role="img"
+            aria-label="Mean height over all recorded states"
+          >
+            <path id="area" fill="#284c62" />
+            <path id="curve" stroke="currentColor" fill="none" stroke-width="2" />
+            <circle id="point" r="5" fill="#fff" />
+          </svg>
+          <div class="rule"></div>
+          <div class="row even">
+            <h2>Camera</h2>
+            <button id="reset">Reset</button>
+          </div>
+          <label>Orbit<input id="orbit" type="range" min="-180" max="180" value="23" /></label>
+          <label>Zoom<input id="zoom" type="range" min="55" max="260" value="100" /></label>
+          <label
+            >Playback<select id="speed">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select></label
+          >
+        </aside>
+      </div>
+      <p class="spaced mini">
+        Each step shows one recorded pose. The browser draws the C++ export and computes the mean
+        height of moving bodies. Drag the scene to orbit. Local files stay in this tab.
+      </p>
+    </main>
+  </body>
 </html>
