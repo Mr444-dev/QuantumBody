@@ -52,6 +52,10 @@ The program prints one JSON metrics record to stdout. `--csv FILE` writes step t
 
 ## Record and inspect a replay
 
+CSV timing and JSON poses now come from the same world in one simulation pass. The initial pose, each sample interval and the final pose are recorded. Serialization runs outside the step timer but can still affect subsequent timings. For comparable timing trials run without either export.
+
+The viewer follows recorded timestamps, carrying partial frame time across display refreshes. Use single step to inspect each stored pose. Local imports are limited to 32 MiB, 10,000 bodies, 100,000 frames and one million poses.
+
 ```powershell
 .\build\Release\quantumbody.exe --scene stack --steps 600 --record-every 3 --trajectory web\trajectory.json
 .\build\Release\quantumbody.exe --scene swarm --count 500 --seed 42 --steps 900 --record-every 30 --trajectory web\replay-501-seed42.json

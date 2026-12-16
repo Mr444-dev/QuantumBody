@@ -13,6 +13,7 @@ let replay,
   heights,
   playing = false,
   clock,
+  playhead,
   serial = 0;
 function project(x, y, z, cx, cy) {
   const a = x * Math.cos(angle) - z * Math.sin(angle),
@@ -169,15 +170,16 @@ function load(data) {
     !Number.isFinite(data.dt) ||
     data.dt <= 0 ||
     !Array.isArray(data.bodies) ||
-    !data.bodies.length ||
+    !data.bodies.length || data.bodies.length > 10000 ||
     !Array.isArray(data.frames) ||
-    !data.frames.length ||
+    !data.frames.length || data.frames.length > 100000 ||
+    data.bodies.length * data.frames.length > 1000000 ||
     data.bodies.some(
-      (b) => !['box', 'sphere'].includes(b.type) || !valid(b.size, 3) || b.size.some((n) => n <= 0),
+      (b) => !b || typeof b.static !== 'boolean' || !['box', 'sphere'].includes(b.type) || !valid(b.size, 3) || b.size.some((n) => n <= 0),
     ) ||
     data.frames.some(
       (f, i) =>
-        !Number.isFinite(f.t) ||
+        !f || !Number.isFinite(f.t) || f.t < 0 || f.t > 1e10 ||
         (i > 0 && f.t <= data.frames[i - 1].t) ||
         !Array.isArray(f.poses) ||
         f.poses.length !== data.bodies.length ||
@@ -252,7 +254,10 @@ $('sample').onclick = () => sample('replay-501-seed42.json');
 $('open').onclick = () => $('file').click();
 $('file').onchange = (e) => {
   const f = e.target.files[0];
-  if (f) openFile(async () => JSON.parse(await f.text()));
+  if (f) openFile(async () => {
+    if (f.size > 32 * 1024 * 1024) throw Error('Replay exceeds 32 MiB.');
+    return JSON.parse(await f.text());
+  });
 };
 $('prev').onclick = () => {
   pause();
@@ -288,18 +293,19 @@ canvas.onlostpointercapture = () => {
 };
 function tick(now) {
   if (!playing) return;
-  const elapsed = ((now - clock) / 1000) * Number($('speed').value);
-  const next = replay.frames[frame + 1];
-  if (next && elapsed >= next.t - replay.frames[frame].t) {
-    clock = now;
-    seek(frame + 1);
-  }
+  playhead += Math.max(0, now - clock) * Number($('speed').value) / 1000;
+  clock = now;
+  let target = frame;
+  while (target + 1 < replay.frames.length && replay.frames[target + 1].t <= playhead) target++;
+  if (target !== frame) seek(target);
   if (frame === replay.frames.length - 1) pause();
   else animationId = requestAnimationFrame(tick);
 }
 $('play').onclick = () => {
+  if (!replay) return;
   if (playing) return pause();
   if (frame === replay.frames.length - 1) seek(0);
+  playhead = replay.frames[frame].t;
   playing = true;
   clock = performance.now();
   $('play').textContent = 'Ⅱ Pause';
