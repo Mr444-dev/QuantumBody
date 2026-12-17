@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>QuantumBody | Michael Rusinek</title>
     <meta name="description" content="C++20 / Recorded rigid body simulation" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="viewer.js"></script>
+    <link rel="stylesheet" href="style.css?v=2" />
+    <script defer src="viewer.js?v=2"></script>
   </head>
   <body>
     <header>
@@ -69,6 +69,11 @@
             <path id="curve" stroke="currentColor" fill="none" stroke-width="2" />
             <circle id="point" r="5" fill="#fff" />
           </svg>
+          <p id="minimum"></p>
+          <div class="row">
+            <button id="lowest" disabled>Go to minimum</button>
+            <button id="export" disabled>Height CSV ↓</button>
+          </div>
           <div class="rule"></div>
           <div class="row even">
             <h2>Camera</h2>

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <filesystem>
+#include <limits>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
@@ -90,13 +92,8 @@ void writePose(std::ostream& out, const qb::RigidBody& body) {
         << body.orientation.x << ',' << body.orientation.y << ',' << body.orientation.z << ',' << body.orientation.w << ']';
 }
 
-void writeTrajectory(const Options& options) {
-    std::ofstream out(options.trajectory);
-    if (!out) throw std::runtime_error("cannot open trajectory output: " + options.trajectory);
-    qb::WorldSettings settings;
-    settings.solverIterations = options.iterations;
-    qb::World world = qb::makeScene(options.scene, options.seed, options.count, settings);
-    out << std::setprecision(9) << "{\"version\":1,\"scene\":\"" << options.scene << "\",\"dt\":" << options.dt << ",\"bodies\":[";
+void writeHeader(std::ostream& out, const Options& options, const qb::World& world) {
+    out << std::setprecision(std::numeric_limits<double>::max_digits10) << "{\"version\":1,\"scene\":\"" << options.scene << "\",\"dt\":" << options.dt << ",\"bodies\":[";
     for (std::size_t i = 0; i < world.bodies().size(); ++i) {
         if (i) out << ',';
         const auto& body = world.bodies()[i];
@@ -106,33 +103,46 @@ void writeTrajectory(const Options& options) {
         out << "]}";
     }
     out << "],\"frames\":[";
-    auto writeFrame = [&](double time) {
-        out << "{\"t\":" << time << ",\"poses\":[";
-        for (std::size_t i = 0; i < world.bodies().size(); ++i) { if (i) out << ','; writePose(out, world.bodies()[i]); }
-        out << "]}";
-    };
-    writeFrame(0.0);
-    for (std::uint32_t step = 1; step <= options.steps; ++step) {
-        world.step(options.dt);
-        if (step % options.recordEvery == 0 || step == options.steps) { out << ','; writeFrame(step * options.dt); }
-    }
-    out << "]}\n";
-    if (!out) throw std::runtime_error("failed writing trajectory output");
 }
 
-double percentile(std::vector<double> values, double p) {
-    if (values.empty()) return 0.0;
-    std::sort(values.begin(), values.end());
-    const std::size_t i = static_cast<std::size_t>(std::ceil(p * static_cast<double>(values.size()))) - 1;
-    return values[std::min(i, values.size() - 1)];
+void writeFrame(std::ostream& out, const qb::World& world, double time) {
+    out << "{\"t\":" << time << ",\"poses\":[";
+    for (std::size_t i = 0; i < world.bodies().size(); ++i) {
+        if (i) out << ',';
+        writePose(out, world.bodies()[i]);
+    }
+    out << "]}";
+}
+
+double percentile(const std::vector<double>& sorted, double p) {
+    if (sorted.empty()) return 0.0;
+    const auto index = static_cast<std::size_t>(std::ceil(p * sorted.size())) - 1;
+    return sorted[std::min(index, sorted.size() - 1)];
 }
 
 void run(const Options& o) {
     qb::WorldSettings settings;
     settings.solverIterations = o.iterations;
     qb::World world = qb::makeScene(o.scene, o.seed, o.count, settings);
+    namespace fs = std::filesystem;
+    if (!std::isfinite(o.dt * o.steps)) throw std::invalid_argument("simulation duration overflow");
+    if (!o.csv.empty() && !o.trajectory.empty()) {
+        const auto csvPath = fs::weakly_canonical(fs::absolute(o.csv));
+        const auto replayPath = fs::weakly_canonical(fs::absolute(o.trajectory));
+        if (csvPath == replayPath || (fs::exists(csvPath) && fs::exists(replayPath) && fs::equivalent(csvPath, replayPath)))
+            throw std::invalid_argument("CSV and trajectory must use distinct files");
+    }
+    std::ofstream trajectory;
+    if (!o.trajectory.empty()) {
+        trajectory.open(o.trajectory);
+        if (!trajectory) throw std::runtime_error("cannot open trajectory output: " + o.trajectory);
+        writeHeader(trajectory, o, world);
+        writeFrame(trajectory, world, 0.0);
+    }
     std::ofstream csv;
     if (!o.csv.empty()) {
+        if (trajectory.is_open() && fs::exists(o.csv) && fs::equivalent(o.csv, o.trajectory))
+            throw std::invalid_argument("CSV and trajectory must use distinct files");
         csv.open(o.csv);
         if (!csv) throw std::runtime_error("cannot open CSV output: " + o.csv);
         csv << "step,simulated_seconds,step_ms,broadphase_candidates,contacts\n";
@@ -146,10 +156,25 @@ void run(const Options& o) {
         samples.push_back(s.stepMilliseconds);
         candidateTotal += s.broadphaseCandidates;
         contactTotal += s.contacts;
-        if (csv) csv << i + 1 << ',' << (i + 1) * o.dt << ',' << s.stepMilliseconds << ',' << s.broadphaseCandidates << ',' << s.contacts << '\n';
+        const auto step = i + 1;
+        if (trajectory.is_open() && (step % o.recordEvery == 0 || step == o.steps)) {
+            trajectory << ',';
+            writeFrame(trajectory, world, step * o.dt);
+            if (!trajectory) throw std::runtime_error("failed writing trajectory");
+        }
+        if (csv.is_open()) csv << i + 1 << ',' << (i + 1) * o.dt << ',' << s.stepMilliseconds << ',' << s.broadphaseCandidates << ',' << s.contacts << '\n';
     }
-    if (!o.trajectory.empty()) writeTrajectory(o);
+    if (trajectory.is_open()) {
+        trajectory << "]}\n";
+        trajectory.close();
+        if (!trajectory) throw std::runtime_error("failed writing trajectory");
+    }
+    if (csv.is_open()) {
+        csv.close();
+        if (!csv) throw std::runtime_error("failed writing CSV");
+    }
     const double totalMs = std::accumulate(samples.begin(), samples.end(), 0.0);
+    std::sort(samples.begin(), samples.end());
     std::cout << std::fixed << std::setprecision(3)
               << "{\"scene\":\"" << o.scene << "\",\"seed\":" << o.seed
               << ",\"bodies\":" << world.bodies().size() << ",\"steps\":" << o.steps
