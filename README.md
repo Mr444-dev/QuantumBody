@@ -8,7 +8,7 @@ What happens in the first two seconds after 500 spheres start falling? Use the r
 
 **[Explore the replay](https://portfolio.michaelrusinek.workers.dev/demos/quantumbody/)** · [Case study](https://portfolio.michaelrusinek.workers.dev/work/quantumbody/) · [Browser source](web/)
 
-**Try it.** Orbit the camera, play at quarter speed or step through the 31 stored states. The seed 42 scene has 500 moving bodies and one fixed floor. The chart excludes the floor. The solver runs at 120 Hz and the recording samples every 30 steps. Open another version 1 JSON trajectory to inspect your own run.
+**Try it.** Orbit the camera, play at quarter speed or step through the 31 stored states. The seed 42 scene has 500 moving bodies and one fixed floor. The chart excludes the floor. The solver runs at 120 Hz and the recording samples every 30 steps. Choose **Go to minimum** to inspect the first recorded state with the lowest mean height. **Height CSV** exports the time and mean Y of the dynamic bodies at each saved state. A lower point between samples can go unobserved. Open another version 1 JSON trajectory to inspect your own run.
 
 From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory web` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.
 

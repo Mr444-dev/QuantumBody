@@ -218,6 +218,23 @@ function load(data) {
   $('area').setAttribute('d', line + ' L294,90 L6,90 Z');
   pause();
   replay = data;
+  const lowest = heights.indexOf(low);
+  $('minimum').textContent = 'Lowest sample · ' + low.toFixed(2) + ' units at ' +
+    data.frames[lowest].t.toFixed(3) + ' s';
+  $('lowest').disabled = $('export').disabled = false;
+  $('lowest').onclick = () => {
+    pause();
+    seek(lowest);
+  };
+  $('export').onclick = () => {
+    const rows = data.frames.map((f, i) => [i + 1, f.t, heights[i]].join(','));
+    rows.unshift('state,time_s,mean_dynamic_y_units');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv' }));
+    link.download = 'trajectory-heights.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
   $('scene').textContent =
     String(data.scene || 'Scene').replace(/^./, (c) => c.toUpperCase()) + ' replay';
   $('count').textContent = data.bodies.length.toLocaleString('en');
