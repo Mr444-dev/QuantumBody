@@ -2,7 +2,7 @@
 
 **A rigid body experiment lab built with C++20, OpenMP, ASP.NET Core 10, PostgreSQL and Three.js.**
 
-[Open the 3D lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the walkthrough](docs/lab/walkthrough.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
+[Open the 3D lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 27 second walkthrough (MP4)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/walkthrough.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
 
 [![Dynamics Lab showing a 500 sphere simulation beside the five stage CPU profile](docs/lab/studio.png)](https://mr444-dev.github.io/QuantumBody/lab/)
 
@@ -44,6 +44,8 @@ From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --dir
 
 
 ## CPU performance
+
+The scaling study below uses the original single contact solver. It predates the optional persistent contact path and the phase timers. For the newer build, use the [worker comparison](docs/lab/README.md#how-to-read-the-measurements). The two studies vary different inputs and cannot establish a speedup between versions.
 
 How much work does collision detection discard before the solver sees a contact? In the 500 sphere scene the sweep found **5,118,300** pairs with overlapping X intervals over 900 steps. Only **350,860** survived the full bounding box check. Every survivor produced a contact in this run.
 
