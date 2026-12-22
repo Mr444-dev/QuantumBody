@@ -1,25 +1,155 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QuantumBody • Dynamics Lab</title>
-<link rel="stylesheet" href="lab.css">
-<header><svg width="35" height="36" viewBox="0 0 36 36" fill="none" stroke="#52e2cd" stroke-width="2"><path d="M18 2 33 10 18 18 3 10Z M3 17 18 25 33 17 M3 24 18 32 33 24"/></svg>
-<b>QuantumBody</b><span>Dynamics Lab</span><small id="status">Connecting</small><a href="../index.html">Classic viewer ↗</a></header>
-<main><section><nav><div><small>01 / SIMULATION</small><h1 id="title">Particle field</h1></div>
-<select id="scene" aria-label="Select scene"><option value="swarm">Particle field</option><option value="stack">Box stack</option><option value="drop">Vertical drop</option></select></nav>
-<div id="stage"><div class="top"><small id="count"></small><button id="reset">Reset camera</button></div>
-<div class="hint">Drag to orbit · Scroll to zoom</div></div>
-<footer><button id="play" aria-label="Play or pause">Play</button><input id="seek" aria-label="Simulation time" type="range" min="0" max="5000" value="0"><output id="clock">0.00 s</output>
-<select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></footer>
-</section>
-<aside><small>02 / CPU PROFILE</small><h2>Step latency</h2><div id="latency"></div>
-<h3>Time by phase</h3><div id="phases"></div>
-<div id="details"></div>
-<a id="export" download="profile.json">Download measurements ↓</a>
-<div id="live" hidden><h3>New experiment</h3>
-<label>Integration threads<select id="threads"><option>1</option><option>2</option><option>4</option></select></label>
-<label>Persistent contacts<input type="checkbox" id="warm" checked></label>
-<button id="run">Run simulation →</button></div>
-<p id="message" role="status"></p></aside>
-<article><small>03 / EXPERIMENTS</small><h2 id="historyTitle">Recorded scenes</h2><div id="history"></div></article></main>
-<script type="importmap">{"imports":{"three":"./three.js"}}</script>
-<script type="module" src="lab.js"></script></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QuantumBody | Dynamics Lab</title>
+    <meta
+      name="description"
+      content="Inspect rigid body simulations and measured CPU costs across three C++20 physics scenes."
+    />
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body>
+    <header>
+      <svg
+        width="35"
+        height="36"
+        viewBox="0 0 36 36"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        aria-hidden="true"
+      >
+        <path d="M18 2 33 10 18 18 3 10Z M3 17 18 25 33 17 M3 24 18 32 33 24" />
+      </svg>
+      <b>QuantumBody</b><span>Dynamics Lab</span
+      ><small id="status">Connecting</small
+      ><a href="https://github.com/Mr444-dev/QuantumBody">GitHub ↗</a>
+    </header>
+    <main>
+      <section>
+        <nav id="presets" aria-label="Scenes"></nav>
+        <select id="scene" hidden aria-label="Scene">
+          <option value="swarm">Particle field</option>
+          <option value="stack">Box stack</option>
+          <option value="drop">Vertical drop</option>
+        </select>
+        <div id="stage">
+          <div class="top">
+            <div>
+              <small id="count"></small>
+              <h1 id="title">Particle field</h1>
+            </div>
+            <div class="actions">
+              <button id="reset" title="Reset camera" aria-label="Reset camera">
+                ↺</button
+              ><button
+                id="expand"
+                title="Expand viewport"
+                aria-label="Expand viewport"
+              >
+                ⛶
+              </button>
+            </div>
+          </div>
+          <button id="clear" hidden>Clear selection ×</button>
+          <div class="hint">Select a body · Drag to orbit</div>
+        </div>
+        <footer>
+          <div class="row">
+            <button id="play" aria-label="Play or pause">Play</button
+            ><button
+              id="step"
+              title="Next recorded frame"
+              aria-label="Next recorded frame"
+            >
+              ▸│</button
+            ><output id="clock">0.00 s</output><span>/ 5.00 s</span
+            ><select id="speed" aria-label="Playback speed">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+            </select>
+          </div>
+          <div class="trace">
+            <svg
+              id="plot"
+              viewBox="0 0 600 42"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            ></svg>
+            <input
+              id="seek"
+              aria-label="Simulation time"
+              type="range"
+              min="0"
+              max="5000"
+              value="0"
+            />
+          </div>
+          <div class="row caption">
+            <span id="metric">Mean height · sampled at 12 Hz</span
+            ><output id="height"></output>
+          </div>
+        </footer>
+      </section>
+      <aside>
+        <div class="row">
+          <small>CPU PROFILER</small
+          ><a id="export" download="profile.json">JSON ↓</a>
+        </div>
+        <h2>Step latency <em>ms</em></h2>
+        <div id="latency"></div>
+        <div class="rule"></div>
+        <h2>CPU cost by phase</h2>
+        <p id="insight"></p>
+        <div id="phases"></div>
+        <div class="legend"><i></i>Phase share <i></i>Cumulative %</div>
+        <details>
+          <summary>Measurement details</summary>
+          <p id="details"></p>
+          <p>
+            Phases are sorted by cost. Teal bars mark the smallest group that
+            accounts for at least 80% of step time. Amber marks show the running
+            total. The timer covers native physics. Playback interpolates 61
+            samples. Rendering and file output are outside the timer.
+          </p>
+          <a href="https://github.com/Mr444-dev/QuantumBody/tree/main/docs/lab"
+            >Read the methodology ↗</a
+          >
+        </details>
+        <div id="live" hidden>
+          <h3>New experiment</h3>
+          <label
+            >Integration threads<select id="threads">
+              <option>1</option>
+              <option>2</option>
+              <option>4</option>
+            </select></label
+          >
+          <label
+            >Persistent contacts<input type="checkbox" id="warm" checked
+          /></label>
+          <button id="run">Run simulation →</button>
+        </div>
+        <p id="message" role="status"></p>
+      </aside>
+      <article hidden>
+        <h2 id="historyTitle">Run history</h2>
+        <div id="history"></div>
+      </article>
+    </main>
+    <div class="end">
+      <a href="../index.html">Classic viewer &amp; CSV ↗</a
+      ><a
+        href="https://github.com/Mr444-dev/QuantumBody/blob/main/src/world.cpp"
+        >Inspect solver ↗</a
+      >
+    </div>
+    <script type="importmap">
+      { "imports": { "three": "./three.js" } }
+    </script>
+    <script type="module" src="lab.js"></script>
+  </body>
+</html>
