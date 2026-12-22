@@ -59,6 +59,7 @@ struct StepStats {
     std::uint64_t broadphaseCandidates{};
     std::uint64_t contacts{};
     double stepMilliseconds{};
+    std::uint64_t sweepPairs{}; // X interval overlaps, excluding static/static pairs.
 };
 
 class World {

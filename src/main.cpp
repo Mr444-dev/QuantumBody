@@ -149,11 +149,12 @@ void run(const Options& o) {
     }
     std::vector<double> samples;
     samples.reserve(o.steps);
-    std::uint64_t candidateTotal = 0, contactTotal = 0;
+    std::uint64_t sweepTotal = 0, candidateTotal = 0, contactTotal = 0;
     for (std::uint32_t i = 0; i < o.steps; ++i) {
         world.step(o.dt);
         const auto s = world.stats();
         samples.push_back(s.stepMilliseconds);
+        sweepTotal += s.sweepPairs;
         candidateTotal += s.broadphaseCandidates;
         contactTotal += s.contacts;
         const auto step = i + 1;
@@ -184,6 +185,7 @@ void run(const Options& o) {
               << ",\"step_ms_p50\":" << percentile(samples, 0.50)
               << ",\"step_ms_p95\":" << percentile(samples, 0.95)
               << ",\"step_ms_p99\":" << percentile(samples, 0.99)
+              << ",\"sweep_pairs_total\":" << sweepTotal
               << ",\"broadphase_candidates_total\":" << candidateTotal
               << ",\"contacts_total\":" << contactTotal << "}\n";
 }

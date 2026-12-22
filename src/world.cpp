@@ -218,6 +218,7 @@ void World::addForce(std::uint32_t id, const Vec3& force, const Vec3& worldPoint
 void World::step(double dt) {
     if (!(dt > 0.0) || !std::isfinite(dt)) throw std::invalid_argument("time step must be positive and finite");
     const auto started = std::chrono::steady_clock::now();
+    stats_.sweepPairs = 0;
     stats_.broadphaseCandidates = 0;
     stats_.contacts = 0;
     for (auto& body : bodies_) if (!body.isStatic) {
@@ -248,6 +249,7 @@ void World::step(double dt) {
         for (std::size_t j = i + 1; j < proxies_.size() && proxies_[j].bounds.min.x <= a.bounds.max.x; ++j) {
             const auto& b = proxies_[j];
             if (bodies_[a.id].isStatic && bodies_[b.id].isStatic) continue;
+            ++stats_.sweepPairs;
             if (overlaps(a.bounds, b.bounds)) broadphasePairs_.emplace_back(std::min(a.id,b.id), std::max(a.id,b.id));
         }
     }

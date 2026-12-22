@@ -1,6 +1,8 @@
 # QuantumBody
 
-**A small, dependency-free 3D rigid-body physics sandbox in modern C++.** QuantumBody is an educational engine prototype built around a fixed-step simulation loop, oriented-box and sphere collision detection, a sequential-impulse contact solver, reproducible scenes, and a lightweight replay viewer.
+**C++20 rigid body simulation with an instrumented CPU solver and a browser replay viewer.**
+
+[Interactive replay](https://portfolio.michaelrusinek.workers.dev/demos/quantumbody/) · [Performance](#cpu-performance) · [Architecture](#inside-a-step) · [Build](#build) · [Physics equations](docs/physics.md)
 
 What happens in the first two seconds after 500 spheres start falling? Use the recorded states to follow their mean height without building the C++ engine.
 
@@ -13,7 +15,43 @@ What happens in the first two seconds after 500 spheres start falling? Use the r
 From the repository root, run `python -m http.server 8000 --bind 127.0.0.1 --directory web` and open [localhost:8000](http://localhost:8000/). The browser view needs no account or API key.
 
 
-> **Status:** prototype / milestone M1–M4 foundation. The CPU rigid-body path, CLI scenes, seeded replay, per-step timing output, and a small verification suite are implemented. CUDA, fluids, cloth, joints, continuous collision detection, and a full real-time renderer remain future work. An eight-run local timing sample is recorded in [docs/benchmark.md](docs/benchmark.md); it is a reproducible command run, not a controlled cross-machine performance claim.
+## CPU performance
+
+How much work does collision detection discard before the solver sees a contact? In the 500 sphere scene the sweep found **5,118,300** pairs with overlapping X intervals over 900 steps. Only **350,860** survived the full bounding box check. Every survivor produced a contact in this run.
+
+![CPU step latency and collision pair counts for 125 to 2000 moving spheres](docs/swarm.png)
+
+| Moving spheres | Median P50 | Median P95 | X overlaps per step |
+| ---: | ---: | ---: | ---: |
+| 125 | 0.094 ms | 0.130 ms | 715 |
+| 250 | 0.192 ms | 0.281 ms | 2,080 |
+| 500 | 0.392 ms | 0.571 ms | 5,687 |
+| 1,000 | 0.827 ms | 1.148 ms | 16,128 |
+| 2,000 | 1.712 ms | 2.368 ms | 45,450 |
+
+Five processes per size on an Intel Core i3 13100F, Windows x64, MSVC Release. Each process runs 900 steps at a fixed 120 Hz with seed 42 and one static floor. The interval is 8.33 ms. The timer covers physics only. Rendering, recording and application work would also need time in a live simulation.
+
+**What changes with scale?** Four times as many spheres from 500 to 2,000 produced about eight times as many X overlaps. The grid also grows wider and taller, so the workloads differ in how quickly bodies reach the floor. A dense pile of rotated boxes would exercise different collision paths and could reject more bounding box candidates.
+
+[Raw measurements](docs/swarm.json) · [Reproduce the figure](docs/benchmark.md) · [Measurement script](tools/measure.py)
+
+## Inside a step
+
+```mermaid
+flowchart TD
+  A["Seeded scene and fixed timestep"] --> B["Integrate forces and orientation"]
+  B --> C["Sort bounds by minimum X then body ID"]
+  C --> D["Sweep X intervals and filter static pairs"]
+  D --> E["Check all three bounding box axes"]
+  E --> F["Sphere tests or 15 axis box SAT"]
+  F --> G["Resolve normal impulses and friction"]
+  G --> H["Validate state and finish timing"]
+  H --> I["CLI summary and optional step CSV"]
+  H --> J["Sampled pose JSON"]
+  J --> K["Browser replay"]
+```
+
+The [scene factory](src/scenes.cpp) defines the initial conditions. [World](src/world.cpp) owns the bodies and reuses scratch buffers between steps. The [CLI](src/main.cpp) handles files and percentiles outside the timed step. The [viewer](web/) plays stored poses without recomputing collisions.
 
 ## What works today
 
@@ -83,7 +121,7 @@ docs/                 Architecture, algorithms, scope, and roadmap
 
 ## Physics model and current limits
 
-See [docs/architecture.md](docs/architecture.md) for the update pipeline, [docs/physics.md](docs/physics.md) for formulas and solver conventions, and [docs/benchmark.md](docs/benchmark.md) for the measured 501-body MSVC Release sample. Contacts currently use one support-point midpoint per body pair. This is compact and useful for a prototype, but less stable than a clipped multi-point manifold for wide box stacks. Sphere centers fully inside boxes use the nearest-face normal and radius-plus-face-distance penetration fallback. The broad phase is a one-axis sweep and can degrade in highly overlapping scenes. Shapes are limited to spheres and boxes. CCD, articulated joints, sleeping, SIMD, GPU compute, fluid/cloth solvers, and live rendering are not implemented yet.
+See [docs/architecture.md](docs/architecture.md) for the update pipeline, [docs/physics.md](docs/physics.md) for formulas and solver conventions, and [docs/benchmark.md](docs/benchmark.md) for the scaling study and historical sample. Contacts currently use one support-point midpoint per body pair. This is compact and useful for a prototype, but less stable than a clipped multi-point manifold for wide box stacks. Sphere centers fully inside boxes use the nearest-face normal and radius-plus-face-distance penetration fallback. The broad phase is a one-axis sweep and can degrade in highly overlapping scenes. Shapes are limited to spheres and boxes. CCD, articulated joints, sleeping, SIMD, GPU compute, fluid/cloth solvers, and live rendering are not implemented yet.
 
 ## Roadmap
 
@@ -92,7 +130,7 @@ See [docs/architecture.md](docs/architecture.md) for the update pipeline, [docs/
 3. Add XPBD cloth and a neighbor-grid SPH fluid scene.
 4. Add an optional CUDA compute backend with CPU/GPU parity checks.
 5. Replace replay-only visualization with an interactive real-time debug renderer and profiler.
-6. Add CCD, stress/failure cases, sanitizer jobs, and recorded benchmark methodology.
+6. Extend continuous collision detection coverage once a swept solver exists.
 
 ## Copyright and reuse
 
