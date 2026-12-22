@@ -1,5 +1,5 @@
 FROM debian:bookworm-slim AS native
-RUN apt-get update && apt-get install -y --no-install-recommends cmake g++
+RUN apt-get update && apt-get install -y --no-install-recommends cmake make g++
 WORKDIR /src
 COPY CMakeLists.txt .
 COPY include include

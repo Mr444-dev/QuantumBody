@@ -141,6 +141,20 @@ void TestNoStepAllocationsAfterWarmup() {
           "steady-state World::step performs zero global heap allocations after scratch buffers warm up");
 }
 
+void persistentStack() {
+    qb::WorldSettings settings;
+    settings.persistentContacts = true;
+    settings.solverIterations = 24;
+    auto world = qb::makeScene("stack", 42, 500, settings);
+    for (int step = 0; step < 600; ++step) world.step(1.0/120);
+    for (const auto& body : world.bodies()) {
+        if (body.isStatic) continue;
+        check(std::abs(body.position.x) < 2.5 && std::abs(body.position.z) < 2.5,
+              "stack stays inside footprint");
+        check(std::abs(body.position.y - (0.5 + (body.id-1)/25)) < 0.2, "stack retains layers");
+    }
+}
+
 void persistentFace() {
     qb::WorldSettings settings;
     settings.persistentContacts = true;
@@ -159,6 +173,7 @@ void persistentFace() {
 struct Suite { std::string_view name; void (*run)(); };
 constexpr std::array suites{
     Suite{"core", core},
+    Suite{"persistent_stack", persistentStack},
     Suite{"persistent_face", persistentFace},
     Suite{"determinism", determinism},
     Suite{"sphere_floor", sphereFloor},

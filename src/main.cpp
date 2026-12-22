@@ -52,6 +52,7 @@ double parseDouble(std::string_view value, std::string_view option) {
 
 Options parseArgs(int argc, char** argv) {
     Options o;
+    bool explicitIterations = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         auto next = [&]() -> std::string_view {
@@ -65,7 +66,7 @@ Options parseArgs(int argc, char** argv) {
         else if (arg == "--steps") o.steps = parseInteger<std::uint32_t>(next(), arg);
         else if (arg == "--seed") o.seed = parseInteger<std::uint32_t>(next(), arg);
         else if (arg == "--count") o.count = parseInteger<std::uint32_t>(next(), arg);
-        else if (arg == "--iterations") o.iterations = parseInteger<std::uint32_t>(next(), arg);
+        else if (arg == "--iterations") { o.iterations = parseInteger<std::uint32_t>(next(), arg); explicitIterations = true; }
         else if (arg == "--record-every") o.recordEvery = parseInteger<std::uint32_t>(next(), arg);
         else if (arg == "--dt") o.dt = parseDouble(next(), arg);
         else if (arg == "--trajectory") o.trajectory = next();
@@ -78,6 +79,7 @@ Options parseArgs(int argc, char** argv) {
 #ifndef _OPENMP
     if (o.workers != 1) throw std::invalid_argument("rebuild with OpenMP for multiple workers");
 #endif
+    if (!explicitIterations && o.scene == "stack" && o.persistent) o.iterations = 24;
     return o;
 }
 
@@ -204,6 +206,7 @@ void run(const Options& o) {
               << ",\"step_ms_p50\":" << percentile(samples, 0.50)
               << ",\"step_ms_p95\":" << percentile(samples, 0.95)
               << ",\"step_ms_p99\":" << percentile(samples, 0.99)
+              << ",\"iterations\":" << o.iterations
               << ",\"workers\":" << o.workers << ",\"warm_hits\":" << sums.warmHits
               << ",\"persistent\":" << (o.persistent ? "true" : "false")
               << ",\"phase_ms_total\":{\"integration\":" << sums.integrateMs

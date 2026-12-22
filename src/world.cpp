@@ -153,32 +153,56 @@ bool collide(const RigidBody& a, const RigidBody& b, Contact& out) {
     return boxBox(a, b, out);
 }
 
-// Expand a box face only when its vertices project inside the opposing face.
-// Edge contacts and partial overlaps keep the SAT fallback.
-int facePoints(const RigidBody& a, const RigidBody& b, Contact c, Contact (&points)[4]) {
+// Clip the incident quad against the reference face side planes.
+// A quad clipped by four half spaces has at most eight vertices.
+int facePoints(const RigidBody& a, const RigidBody& b, Contact c, Contact (&points)[8]) {
     if (!std::holds_alternative<Box>(a.shape) || !std::holds_alternative<Box>(b.shape)) return 0;
     for (int pass = 0; pass < 2; ++pass) {
         const auto& ref = pass ? b : a;
         const auto& inc = pass ? a : b;
-        const Vec3 normal = pass ? -c.normal : c.normal;
+        const Vec3 n = pass ? -c.normal : c.normal;
         const Vec3 r = halfExtents(ref), h = halfExtents(inc);
-        const double ext[]{r.x, r.y, r.z};
+        const double ext[]{r.x, r.y, r.z}, size[]{h.x, h.y, h.z};
         for (int axis = 0; axis < 3; ++axis) {
-            if (std::abs(dot(boxAxis(ref, axis), normal)) < 0.999999) continue;
-            int count = 0;
-            for (int i = 0; i < 8; ++i) {
-                const Vec3 v = inc.position + boxAxis(inc,0) * (i&1 ? h.x : -h.x)
-                    + boxAxis(inc,1) * (i&2 ? h.y : -h.y) + boxAxis(inc,2) * (i&4 ? h.z : -h.z);
-                const Vec3 d = v - ref.position;
-                const double depth = ext[axis] - dot(d, normal);
-                if (depth < 0 || depth > c.penetration + 1e-6) continue;
-                bool inside = true;
-                for (int k = 0; k < 3; ++k)
-                    if (k != axis && std::abs(dot(d, boxAxis(ref,k))) > ext[k] + 1e-7) inside = false;
-                if (inside && count < 4)
-                    points[count++] = {c.a, c.b, v + normal * (depth * 0.5), c.normal, depth};
+            if (std::abs(dot(boxAxis(ref, axis), n)) < 0.999999) continue;
+            int k = 0;
+            for (int i = 1; i < 3; ++i)
+                if (std::abs(dot(boxAxis(inc,i), n)) > std::abs(dot(boxAxis(inc,k), n))) k = i;
+            const Vec3 v = boxAxis(inc,k);
+            const Vec3 center = inc.position - v * std::copysign(size[k], dot(v,n));
+            const Vec3 u = boxAxis(inc,(k+1)%3) * size[(k+1)%3];
+            const Vec3 w = boxAxis(inc,(k+2)%3) * size[(k+2)%3];
+            Vec3 poly[8]{center-u-w,center+u-w,center+u+w,center-u+w};
+            int count = 4;
+            for (int side = 0; side < 3; ++side) {
+                if (side == axis) continue;
+                for (double sign : {-1.0, 1.0}) {
+                    const Vec3 plane = boxAxis(ref,side) * sign;
+                    Vec3 out[8];
+                    int m = 0;
+                    for (int i = 0; i < count; ++i) {
+                        const Vec3 p = poly[i], q = poly[(i+1)%count];
+                        const double x = dot(p-ref.position,plane)-ext[side];
+                        const double y = dot(q-ref.position,plane)-ext[side];
+                        if (x <= 0 && m < 8) out[m++] = p;
+                        if (((x < 0 && y > 0) || (x > 0 && y < 0)) && m < 8)
+                            out[m++] = p + (q-p) * (x/(x-y));
+                    }
+                    std::copy_n(out,m,poly);
+                    count = m;
+                }
             }
-            if (count == 4) return count;
+            int accepted = 0;
+            for (int i = 0; i < count; ++i) {
+                const double depth = ext[axis] - dot(poly[i]-ref.position, n);
+                if (depth < 0) continue;
+                const Vec3 point = poly[i] + n * (depth * 0.5);
+                bool duplicate = false;
+                for (int j = 0; j < accepted; ++j)
+                    if ((points[j].point-point).length() < 1e-5) duplicate = true;
+                if (!duplicate) points[accepted++] = {c.a, c.b, point, c.normal, depth};
+            }
+            if (accepted) return accepted;
         }
     }
     return 0;
@@ -303,7 +327,7 @@ void World::step(double dt) {
     for (const auto [aId, bId] : broadphasePairs_) {
         Contact c;
         if (!collide(bodies_[aId], bodies_[bId], c)) continue;
-        Contact points[4];
+        Contact points[8];
         int count = settings_.persistentContacts ? facePoints(bodies_[aId], bodies_[bId], c, points) : 0;
         if (!count) points[count++] = c;
         for (int i = 0; i < count; ++i) {
