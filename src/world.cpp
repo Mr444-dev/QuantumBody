@@ -153,6 +153,37 @@ bool collide(const RigidBody& a, const RigidBody& b, Contact& out) {
     return boxBox(a, b, out);
 }
 
+// Expand a box face only when its vertices project inside the opposing face.
+// Edge contacts and partial overlaps keep the SAT fallback.
+int facePoints(const RigidBody& a, const RigidBody& b, Contact c, Contact (&points)[4]) {
+    if (!std::holds_alternative<Box>(a.shape) || !std::holds_alternative<Box>(b.shape)) return 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto& ref = pass ? b : a;
+        const auto& inc = pass ? a : b;
+        const Vec3 normal = pass ? -c.normal : c.normal;
+        const Vec3 r = halfExtents(ref), h = halfExtents(inc);
+        const double ext[]{r.x, r.y, r.z};
+        for (int axis = 0; axis < 3; ++axis) {
+            if (std::abs(dot(boxAxis(ref, axis), normal)) < 0.999999) continue;
+            int count = 0;
+            for (int i = 0; i < 8; ++i) {
+                const Vec3 v = inc.position + boxAxis(inc,0) * (i&1 ? h.x : -h.x)
+                    + boxAxis(inc,1) * (i&2 ? h.y : -h.y) + boxAxis(inc,2) * (i&4 ? h.z : -h.z);
+                const Vec3 d = v - ref.position;
+                const double depth = ext[axis] - dot(d, normal);
+                if (depth < 0 || depth > c.penetration + 1e-6) continue;
+                bool inside = true;
+                for (int k = 0; k < 3; ++k)
+                    if (k != axis && std::abs(dot(d, boxAxis(ref,k))) > ext[k] + 1e-7) inside = false;
+                if (inside && count < 4)
+                    points[count++] = {c.a, c.b, v + normal * (depth * 0.5), c.normal, depth};
+            }
+            if (count == 4) return count;
+        }
+    }
+    return 0;
+}
+
 double effectiveMass(const RigidBody& a, const RigidBody& b, const Vec3& ra, const Vec3& rb, const Vec3& axis) {
     const Vec3 ca = cross(ra, axis), cb = cross(rb, axis);
     return a.inverseMass + b.inverseMass +
@@ -200,6 +231,10 @@ RigidBody RigidBody::box(Vec3 position, Vec3 half, double mass, bool fixed) {
 }
 
 World::World(WorldSettings settings) : settings_(settings) {
+    if (settings_.workers < 1 || settings_.workers > 16) throw std::invalid_argument("workers must be 1..16");
+#ifndef _OPENMP
+    if (settings_.workers > 1) throw std::invalid_argument("multiple workers require OpenMP");
+#endif
     if (settings_.solverIterations == 0) throw std::invalid_argument("solverIterations must be nonzero");
 }
 
@@ -221,7 +256,14 @@ void World::step(double dt) {
     stats_.sweepPairs = 0;
     stats_.broadphaseCandidates = 0;
     stats_.contacts = 0;
-    for (auto& body : bodies_) if (!body.isStatic) {
+    stats_.warmHits = 0;
+    const auto size = static_cast<std::ptrdiff_t>(bodies_.size());
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static) num_threads(settings_.workers) if(settings_.workers > 1)
+#endif
+    for (std::ptrdiff_t i = 0; i < size; ++i) {
+        auto& body = bodies_[i];
+        if (body.isStatic) continue;
         body.velocity += (settings_.gravity + body.force * body.inverseMass) * dt;
         body.angularVelocity += inverseInertiaWorld(body.orientation, body.inverseInertiaLocal, body.torque) * dt;
         const double speed = body.velocity.length();
@@ -236,6 +278,7 @@ void World::step(double dt) {
         body.force = {}; body.torque = {};
     }
 
+    const auto integrated = std::chrono::steady_clock::now();
     proxies_.clear();
     proxies_.reserve(bodies_.size());
     for (const auto& body : bodies_) proxies_.push_back({body.id, bounds(body)});
@@ -254,16 +297,45 @@ void World::step(double dt) {
         }
     }
     stats_.broadphaseCandidates += broadphasePairs_.size();
+    const auto swept = std::chrono::steady_clock::now();
+    if (settings_.persistentContacts) previous_.swap(contacts_);
     contacts_.clear();
     for (const auto [aId, bId] : broadphasePairs_) {
         Contact c;
         if (!collide(bodies_[aId], bodies_[bId], c)) continue;
-        const Vec3 ra = c.point - bodies_[aId].position, rb = c.point - bodies_[bId].position;
-        const double vn = dot(pointVelocity(bodies_[bId], rb) - pointVelocity(bodies_[aId], ra), c.normal);
-        const double e = std::min(bodies_[aId].restitution, bodies_[bId].restitution);
-        contacts_.push_back({c, 0.0, {}, vn < -1.0 ? -e * vn : 0.0});
+        Contact points[4];
+        int count = settings_.persistentContacts ? facePoints(bodies_[aId], bodies_[bId], c, points) : 0;
+        if (!count) points[count++] = c;
+        for (int i = 0; i < count; ++i) {
+            c = points[i];
+            const Vec3 ra = c.point - bodies_[aId].position, rb = c.point - bodies_[bId].position;
+            const double vn = dot(pointVelocity(bodies_[bId], rb) - pointVelocity(bodies_[aId], ra), c.normal);
+            const double e = std::min(bodies_[aId].restitution, bodies_[bId].restitution);
+            contacts_.push_back({c, 0.0, {}, vn < -1.0 ? -e * vn : 0.0});
+        }
     }
     stats_.contacts += contacts_.size();
+    const auto detected = std::chrono::steady_clock::now();
+    if (settings_.persistentContacts) {
+        auto key = [](const detail::SolverContact& s) { return std::pair{s.contact.a, s.contact.b}; };
+        std::sort(previous_.begin(), previous_.end(), [&](const auto& a, const auto& b){ return key(a) < key(b); });
+        for (auto& s : contacts_) {
+            auto it = std::lower_bound(previous_.begin(), previous_.end(), key(s),
+                [&](const auto& old, auto pair){ return key(old) < pair; });
+            const auto& c = s.contact;
+            for (; it != previous_.end() && key(*it) == key(s); ++it) {
+                if (it->normalImpulse <= 0 || dot(c.normal, it->contact.normal) < 0.99 ||
+                    (c.point - it->contact.point).length() > 0.02) continue;
+                s.normalImpulse = 0.8 * it->normalImpulse;
+                it->normalImpulse = 0;
+                auto& a = bodies_[c.a];
+                auto& b = bodies_[c.b];
+                applyImpulse(a,b,c.normal * s.normalImpulse,c.point-a.position,c.point-b.position);
+                ++stats_.warmHits;
+                break;
+            }
+        }
+    }
     for (std::uint32_t iteration = 0; iteration < settings_.solverIterations; ++iteration) {
         for (auto& sc : contacts_) {
             auto& a = bodies_[sc.contact.a]; auto& b = bodies_[sc.contact.b];
@@ -294,12 +366,20 @@ void World::step(double dt) {
             sc.tangentImpulse = nextTangent;
         }
     }
+    const auto solved = std::chrono::steady_clock::now();
     for (const auto& body : bodies_) {
         if (!body.position.finite() || !body.velocity.finite() || !body.orientation.finite())
             throw std::runtime_error("non-finite rigid body state detected");
     }
     ++stats_.steps;
-    stats_.stepMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    const auto end = std::chrono::steady_clock::now();
+    auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b-a).count(); };
+    stats_.integrateMs = ms(started, integrated);
+    stats_.sweepMs = ms(integrated, swept);
+    stats_.narrowMs = ms(swept, detected);
+    stats_.solveMs = ms(detected, solved);
+    stats_.validateMs = ms(solved, end);
+    stats_.stepMilliseconds = ms(started, end);
 }
 
 } // namespace qb

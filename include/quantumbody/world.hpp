@@ -52,6 +52,8 @@ struct WorldSettings {
     double penetrationSlop{0.005};
     double positionCorrection{0.18};
     double maxLinearSpeed{250.0};
+    int workers{1};
+    bool persistentContacts{};
 };
 
 struct StepStats {
@@ -59,6 +61,8 @@ struct StepStats {
     std::uint64_t broadphaseCandidates{};
     std::uint64_t contacts{};
     double stepMilliseconds{};
+    double integrateMs{}, sweepMs{}, narrowMs{}, solveMs{}, validateMs{};
+    std::uint64_t warmHits{};
     std::uint64_t sweepPairs{}; // X interval overlaps, excluding static/static pairs.
 };
 
@@ -82,6 +86,7 @@ private:
     std::vector<detail::Proxy> proxies_;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> broadphasePairs_;
     std::vector<detail::SolverContact> contacts_;
+    std::vector<detail::SolverContact> previous_;
     StepStats stats_;
 };
 

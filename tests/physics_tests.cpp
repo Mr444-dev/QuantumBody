@@ -141,9 +141,25 @@ void TestNoStepAllocationsAfterWarmup() {
           "steady-state World::step performs zero global heap allocations after scratch buffers warm up");
 }
 
+void persistentFace() {
+    qb::WorldSettings settings;
+    settings.persistentContacts = true;
+    qb::World world(settings);
+    world.addBody(qb::RigidBody::box({0,-0.5,0}, {5,0.5,5}, 1, true));
+    world.addBody(qb::RigidBody::box({0,0.5,0}, {0.5,0.5,0.5}, 1));
+    world.step(1.0/120);
+    check(world.stats().contacts == 4, "flat face produces four points");
+    world.step(1.0/120);
+    check(world.stats().warmHits > 0, "resting contacts reuse impulses");
+    world.bodies()[1].position.y = 3;
+    world.step(1.0/120);
+    check(world.stats().warmHits == 0 && world.stats().contacts == 0, "separation clears cache");
+}
+
 struct Suite { std::string_view name; void (*run)(); };
 constexpr std::array suites{
     Suite{"core", core},
+    Suite{"persistent_face", persistentFace},
     Suite{"determinism", determinism},
     Suite{"sphere_floor", sphereFloor},
     Suite{"box_floor", boxFloor},
