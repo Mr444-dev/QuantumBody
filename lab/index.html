@@ -3,153 +3,158 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>QuantumBody | Dynamics Lab</title>
+    <title>QuantumBody | Impact Lab</title>
     <meta
       name="description"
-      content="Inspect rigid body simulations and measured CPU costs across three C++20 physics scenes."
+      content="Launch a projectile at a modular bridge, inspect the collapse and measure contact forces in a live C++20 physics simulation."
     />
-    <link rel="stylesheet" href="lab.css" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="impact.css" />
   </head>
   <body>
     <header>
-      <svg
-        width="35"
-        height="36"
-        viewBox="0 0 36 36"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.4"
-        aria-hidden="true"
+      <a class="brand" href="./"
+        ><img src="mark.svg" width="36" height="36" alt="" />QuantumBody</a
       >
-        <path d="M18 2 33 10 18 18 3 10Z M3 17 18 25 33 17 M3 24 18 32 33 24" />
-      </svg>
-      <b>QuantumBody</b><span>Dynamics Lab</span
-      ><small id="status">Connecting</small
-      ><a href="https://github.com/Mr444-dev/QuantumBody">GitHub ↗</a>
+      <nav>
+        <a aria-current="page" href="./">Impact Lab</a
+        ><a href="replay.html">CPU Profiler</a>
+      </nav>
+      <a class="source" href="https://github.com/Mr444-dev/QuantumBody"
+        >Source <i data-icon="external"></i
+      ></a>
     </header>
     <main>
       <section>
-        <nav id="presets" aria-label="Scenes"></nav>
-        <select id="scene" hidden aria-label="Scene">
-          <option value="swarm">Particle field</option>
-          <option value="stack">Box stack</option>
-          <option value="drop">Vertical drop</option>
-        </select>
         <div id="stage">
-          <div class="top">
-            <div>
-              <small id="count"></small>
-              <h1 id="title">Particle field</h1>
-            </div>
-            <div class="actions">
-              <button id="reset" title="Reset camera" aria-label="Reset camera">
-                ↺</button
-              ><button
-                id="expand"
-                title="Expand viewport"
-                aria-label="Expand viewport"
-              >
-                ⛶
-              </button>
-            </div>
+          <div class="plate">
+            <small id="id">01 / STRUCTURE</small>
+            <h1 id="title">Span bridge</h1>
           </div>
-          <button id="clear" hidden>Clear selection ×</button>
-          <div class="hint">Select a body · Drag to orbit</div>
+          <div class="buttons">
+            <button
+              id="camera"
+              title="Reset camera"
+              aria-label="Reset camera"
+              data-icon="camera"
+            ></button
+            ><button
+              id="full"
+              title="Expand scene"
+              aria-label="Expand scene"
+              data-icon="full"
+            ></button>
+          </div>
+          <div id="tip" role="status">Loading physics…</div>
+          <div id="badge">C++20 · WASM</div>
         </div>
         <footer>
-          <div class="row">
-            <button id="play" aria-label="Play or pause">Play</button
-            ><button
+          <div class="flex">
+            <button
+              id="play"
+              aria-label="Pause simulation"
+              data-icon="pause"
+            ></button>
+            <button
               id="step"
-              title="Next recorded frame"
-              aria-label="Next recorded frame"
-            >
-              ▸│</button
-            ><output id="clock">0.00 s</output><span>/ 5.00 s</span
-            ><select id="speed" aria-label="Playback speed">
+              title="Next step"
+              aria-label="Next step"
+              data-icon="step"
+            ></button>
+            <output id="time">0.000 s</output><span id="state">READY</span>
+            <select aria-label="Playback speed" id="speed">
+              <option value=".1">0.1×</option>
               <option value=".25">0.25×</option>
               <option value=".5">0.5×</option>
               <option value="1" selected>1×</option>
             </select>
+            <button id="reset" data-icon="reset">Reset</button>
           </div>
-          <div class="trace">
+          <div id="timeline">
             <svg
-              id="plot"
-              viewBox="0 0 600 42"
+              viewBox="0 0 1000 48"
               preserveAspectRatio="none"
               aria-hidden="true"
-            ></svg>
-            <input
-              id="seek"
-              aria-label="Simulation time"
+            >
+              <path id="area" fill="#c6ff5117" />
+              <path
+                id="line"
+                stroke="#c6ff51"
+                stroke-width="1.5"
+                fill="none"
+                vector-effect="non-scaling-stroke"
+              /></svg
+            ><input
+              aria-label="Replay step"
               type="range"
               min="0"
-              max="5000"
+              max="720"
               value="0"
+              id="seek"
             />
           </div>
-          <div class="row caption">
-            <span id="metric">Mean height · sampled at 12 Hz</span
-            ><output id="height"></output>
+          <div class="flex caption">
+            <span>Strongest contact per step</span
+            ><button id="peak" disabled>
+              Jump to peak <i data-icon="peak"></i>
+            </button>
           </div>
         </footer>
       </section>
       <aside>
-        <div class="row">
-          <small>CPU PROFILER</small
-          ><a id="export" download="profile.json">JSON ↓</a>
+        <div class="flex label"><i data-icon="layers"></i> Structure</div>
+        <div id="scenes">
+          <button data-scene="0" aria-pressed="true" data-icon="bridge">
+            Bridge
+          </button>
+          <button data-scene="1" data-icon="wall">Wall</button>
+          <button data-scene="2" data-icon="tower">Tower</button>
         </div>
-        <h2>Step latency <em>ms</em></h2>
-        <div id="latency"></div>
-        <div class="rule"></div>
-        <h2>CPU cost by phase</h2>
-        <p id="insight"></p>
-        <div id="phases"></div>
-        <div class="legend"><i></i>Phase share <i></i>Cumulative %</div>
+        <div class="flex label">
+          <i data-icon="aim"></i> Launcher <span id="round">0 / 8</span>
+        </div>
+        <label for="velocity">Speed <output id="velocityOut"></output></label>
+        <input id="velocity" type="range" min="12" max="48" value="31" />
+        <label for="mass">Mass <output id="massOut"></output></label>
+        <input id="mass" type="range" min="2" max="24" value="12" />
+        <div class="energy">
+          Launch energy <output id="impactEnergy"></output>
+        </div>
+        <button id="fire" data-icon="bolt" disabled>
+          Fire projectile <kbd>F</kbd>
+        </button>
+        <div class="flex label"><i data-icon="pulse"></i> Contact forces</div>
+        <div class="metrics">
+          <div>Peak force<strong id="max">0 N</strong></div>
+          <div>Contacts<strong id="contacts">0</strong></div>
+        </div>
+        <label for="vectors"
+          ><span class="key"></span>Show vectors<input
+            id="vectors"
+            type="checkbox"
+            checked
+        /></label>
         <details>
-          <summary>Measurement details</summary>
-          <p id="details"></p>
+          <summary>How to read the forces</summary>
           <p>
-            Phases are sorted by cost. Teal bars mark the smallest group that
-            accounts for at least 80% of step time. Amber marks show the running
-            total. The timer covers native physics. Playback interpolates 61
-            samples. Rendering and file output are outside the timer.
+            Each orange arrow shows the normal impulse applied to body B divided
+            by 1/120 s. Length uses a log scale. Up to 12 contacts above 15 N
+            are shown. The chart includes all contacts, including ground
+            support. Pause and scrub to inspect a step.
           </p>
-          <a href="https://github.com/Mr444-dev/QuantumBody/tree/main/docs/lab"
-            >Read the methodology ↗</a
-          >
         </details>
-        <div id="live" hidden>
-          <h3>New experiment</h3>
-          <label
-            >Integration threads<select id="threads">
-              <option>1</option>
-              <option>2</option>
-              <option>4</option>
-            </select></label
-          >
-          <label
-            >Persistent contacts<input type="checkbox" id="warm" checked
-          /></label>
-          <button id="run">Run simulation →</button>
-        </div>
-        <p id="message" role="status"></p>
       </aside>
-      <article hidden>
-        <h2 id="historyTitle">Run history</h2>
-        <div id="history"></div>
-      </article>
     </main>
-    <div class="end">
+    <div class="credits">
       <a href="../index.html">Classic viewer &amp; CSV ↗</a
       ><a
-        href="https://github.com/Mr444-dev/QuantumBody/blob/main/src/world.cpp"
-        >Inspect solver ↗</a
+        href="https://github.com/Mr444-dev/QuantumBody/blob/main/docs/impact.md"
+        >Physics &amp; limitations ↗</a
       >
     </div>
     <script type="importmap">
       { "imports": { "three": "./three.js" } }
     </script>
-    <script type="module" src="lab.js"></script>
+    <script type="module" src="impact.js"></script>
   </body>
 </html>
