@@ -1,6 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "./OrbitControls.js";
-import init from "./engine.js";
+import init from "./engine.js?v=fracture1";
+import { createDamageView, profileView } from "./fracture.js";
 
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -161,7 +162,7 @@ const uv = box.attributes.uv;
 const mapUV = (t) => (t === 0.25 ? 0.0225 : t === 0.75 ? 0.9775 : t);
 for (let i = 0; i < uv.count; i++)
   uv.setXY(i, mapUV(uv.getX(i)), mapUV(uv.getY(i)));
-const palette = [0xd6e0e0, 0x577080, 0xc0fc3c, 0xff6826];
+const palette = [0xd6e0e0, 0x577080, 0xc0fc3c, 0xff6826, 0xff9254];
 const blocks = new T.InstancedMesh(
   box,
   new T.MeshStandardMaterial({
@@ -244,9 +245,19 @@ let api,
   last = 0,
   dirty = true;
 const stageNames = ["Span bridge", "Block wall", "Pier tower"];
+const drawDamage = createDamageView(scene);
+const drawProfile = profileView($("ranking"));
+let projectile = 0,
+  firstBreak = -1;
 function frame() {
   const copy = (ptr, n) => api.HEAPF32.slice(ptr / 4, ptr / 4 + n);
   return {
+    projectile,
+    links: copy(
+      api._jointBuffer(),
+      3 + 3 * api.HEAPF32[api._jointBuffer() / 4],
+    ),
+    costs: copy(api._phaseBuffer(), 6),
     poses: copy(api._poseBuffer(), count * 11),
     vectors: copy(api._vectorBuffer(), 84),
     stats: copy(api._statsBuffer(), 5),
@@ -285,6 +296,10 @@ function prepare(next) {
   kind = next;
   shots = cursor = peak = credit = 0;
   count = api._prepare(kind);
+  projectile = 0;
+  firstBreak = -1;
+  if (!api._configure(Number($("material").value)))
+    throw new Error("Invalid material model");
   frames = [frame()];
   $("title").textContent = stageNames[kind];
   $("id").textContent = "0" + (kind + 1) + " / " + (count - 1) + " BLOCKS";
@@ -332,6 +347,7 @@ function fire() {
   );
   if (!id) return;
   shots++;
+  projectile = id;
   count = id + 1;
   frames[cursor] = frame();
   play(true);
@@ -343,8 +359,9 @@ function advance() {
   }
   cursor++;
   if (cursor === frames.length) {
-    api._advance();
+    count = api._advance();
     frames.push(frame());
+    if (firstBreak < 0 && frames[cursor].links[2] > 0) firstBreak = cursor;
     if (frames[cursor].stats[4] > frames[peak].stats[4]) peak = cursor;
   }
   dirty = true;
@@ -366,6 +383,16 @@ function chart() {
     path + "L" + (1000 * (frames.length - 1)) / limit + " 48H0Z",
   );
   $("peak").disabled = !peak;
+  $("breakMarks").setAttribute(
+    "d",
+    frames
+      .map((f, i) =>
+        i > 0 && f.links[2] > frames[i - 1].links[2]
+          ? "M" + ((1000 * i) / limit).toFixed(2) + " 0v10"
+          : "",
+      )
+      .join(""),
+  );
   $("max").textContent = formatForce(frames[peak].stats[4]);
 }
 function formatForce(n) {
@@ -423,7 +450,7 @@ function display() {
   for (let i = Math.max(0, cursor - 22); seen && i <= cursor; i++) {
     const p = frames[i].poses;
     if (frames[i].shots === seen)
-      pts.push(new T.Vector3().fromArray(p, p.length - 11));
+      pts.push(new T.Vector3().fromArray(p, frames[i].projectile * 11));
   }
   trail.visible = pts.length > 1;
   if (trail.visible) {
@@ -461,6 +488,25 @@ function display() {
           : shots === 8
             ? "All rounds fired · Reset for another run"
             : formatForce(stats[4]) + " at this step · Click to fire";
+  const { links, costs } = frames[cursor];
+  $("broken").textContent = links[1] + " / " + links[0];
+  $("damage").classList.toggle("damaged", links[2] > 0);
+  $("split").textContent = links[2] + (links[2] === 16 ? " (cap)" : "");
+  $("firstBreak").disabled = firstBreak < 0;
+  $("save").disabled = frames.length < 2;
+  $("links").disabled = !links[0];
+  drawDamage(
+    frames,
+    cursor,
+    $("links").getAttribute("aria-pressed") === "true",
+  );
+  drawProfile(costs);
+  $("cost").textContent = cursor
+    ? costs.reduce((a, b) => a + b, 0).toFixed(1) +
+      " ms across " +
+      cursor +
+      " physics steps. Excludes rendering and replay capture."
+    : "Fire a shot to measure CPU time.";
   renderer.render(scene, camera);
 }
 function tick(now) {
@@ -528,6 +574,45 @@ for (const id of ["mass", "velocity"]) {
   };
   input.oninput();
 }
+$("material").onchange = () => prepare(kind);
+$("firstBreak").onclick = () => {
+  if (firstBreak >= 0) {
+    cursor = firstBreak;
+    play(false);
+  }
+};
+$("links").onclick = () => {
+  const btn = $("links");
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Hide bonds" : "Show bonds";
+  dirty = true;
+};
+$("save").onclick = () => {
+  const rows = [
+    "scene,mode,step,shots,peak_contact_N,links,broken,splits,integration_ms_total,sweep_ms_total,collision_ms_total,solver_ms_total,validation_ms_total,assembly_ms_total",
+  ];
+  frames.forEach((f, i) =>
+    rows.push(
+      [
+        stageNames[kind],
+        $("material").selectedOptions[0].text,
+        i,
+        f.shots,
+        f.stats[4],
+        ...f.links.slice(0, 3),
+        ...f.costs,
+      ].join(","),
+    ),
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([rows.join("\n")], { type: "text/csv" }),
+  );
+  a.download = "quantumbody-impact.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $("fire").onclick = fire;
 $("reset").onclick = () => prepare(kind);
 $("camera").onclick = home;
@@ -569,7 +654,9 @@ document.addEventListener("keydown", (e) => {
     fire();
 });
 try {
-  api = await init();
+  api = await init({
+    locateFile: (name) => new URL(name + "?v=fracture1", import.meta.url).href,
+  });
   prepare(0);
   requestAnimationFrame(tick);
 } catch (error) {
