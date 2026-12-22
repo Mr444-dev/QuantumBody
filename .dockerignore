@@ -1,0 +1,7 @@
+**
+!CMakeLists.txt
+!src/**
+!include/**
+!web/**
+!api/*.cs
+!api/*.csproj

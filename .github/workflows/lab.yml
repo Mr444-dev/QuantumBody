@@ -1,0 +1,20 @@
+name: Lab integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated database and API
+        run: |
+          echo "LAB_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+      - name: Build and verify
+        run: |
+          docker compose up -d --build
+          curl --retry 12 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5187/api/runs
+          python tools/check_api.py
+      - if: always()
+        run: docker compose down -v

@@ -21,7 +21,8 @@ flowchart LR
 - `world.cpp`: integration, conservative oriented-box AABBs, sweep-and-prune, narrow phase, and contact impulses.
 - `scenes.cpp`: deterministic seeded scene generators.
 - `main.cpp`: CLI, replay JSON, CSV, and summary statistics.
-- `web/`: browser-only replay controls and isometric drawing.
+- `web/`: classic replay controls and a separate Three.js lab.
+- `api/`: bounded process execution and PostgreSQL history.
 
 ## One simulation step
 
@@ -40,8 +41,8 @@ Scene randomness is seeded with `std::mt19937`; the solver visits bodies, proxy 
 
 ## Metrics
 
-`StepStats` holds the total step count and the broad-phase candidate count, contact count, and wall duration of the most recent step. The CLI samples wall duration at each step and reports p50/p95/p99 plus throughput. These are local measurements, not performance guarantees.
+`StepStats` holds the total step count and the broad-phase candidate count, contact count, and wall duration of the most recent step. Five stage timers separate integration, sweep, collision, solving and validation. The CLI samples wall duration at each step and reports p50/p95/p99 plus throughput. These are local measurements, not performance guarantees.
 
 ## Extension seams
 
-The next maintainable boundaries are a persistent contact manifold between broad and narrow phases, a constraint pass after contact solving, and a separate particle subsystem for SPH/XPBD. A GPU backend should use explicit state buffers and compare outputs against the CPU reference. It is not wired into the current `World` API yet.
+The next maintainable boundaries are persistent local contact anchors, a constraint pass after contact solving, and a separate particle subsystem for SPH/XPBD. A GPU backend should use explicit state buffers and compare outputs against the CPU reference. It is not wired into the current `World` API yet.
