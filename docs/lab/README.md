@@ -14,7 +14,7 @@ A gameplay team needs to decide whether to reserve more CPU threads for physics 
 
 ## Review process
 
-[Open the BPMN 2.0 process model](review.bpmn) in a BPMN editor. It describes the local service workflow and includes diagram coordinates. The public website uses precomputed results.
+[Open the BPMN 2.0 process model](review.bpmn) in a BPMN editor. It describes the local service workflow and includes diagram coordinates. The public CPU Profiler uses precomputed results. [Impact Lab](../impact.md) runs its own WebAssembly simulation.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ docker compose up --build -d
 python tools/check_api.py
 ```
 
-Keep the same password for subsequent starts with this volume. Store it privately before closing your shell. The check inserts one experiment. Open [Dynamics Lab](http://127.0.0.1:5187/lab/). Select Box stack, enable persistent contacts and run. Select a history card to restore its input settings, then run again. History stores metrics only. The viewport initially returns to the bundled recording when selecting settings. Stop with `docker compose down` to retain the database.
+Keep the same password for subsequent starts with this volume. Store it privately before closing your shell. The check inserts one experiment. Open [Dynamics Lab](http://127.0.0.1:5187/lab/replay.html). Select Box stack, enable persistent contacts and run. Select a history card to restore its input settings, then run again. History stores metrics only. The viewport initially returns to the bundled recording when selecting settings. Stop with `docker compose down` to retain the database.
 
 For a native build, use the repository CMake instructions with OpenMP installed. Set `LAB_ENGINE` to the absolute executable path, `LAB_WEB` to the absolute web directory and `LAB_DB` to an Npgsql connection string for an isolated PostgreSQL database with table creation rights. Run `dotnet run --project api --urls http://127.0.0.1:5187` with the .NET 10 SDK.
 

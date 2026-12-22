@@ -259,6 +259,7 @@ World::World(WorldSettings settings) : settings_(settings) {
 #ifndef _OPENMP
     if (settings_.workers > 1) throw std::invalid_argument("multiple workers require OpenMP");
 #endif
+    if (!(settings_.maxCorrectionSpeed >= 0.0)) throw std::invalid_argument("invalid correction speed");
     if (settings_.solverIterations == 0) throw std::invalid_argument("solverIterations must be nonzero");
 }
 
@@ -367,7 +368,8 @@ void World::step(double dt) {
             const Vec3 relative = pointVelocity(b, rb) - pointVelocity(a, ra);
             const double kN = effectiveMass(a, b, ra, rb, sc.contact.normal);
             if (kN <= kEpsilon) continue;
-            const double bias = settings_.positionCorrection * std::max(sc.contact.penetration - settings_.penetrationSlop, 0.0) / dt;
+            const double bias = std::min(settings_.maxCorrectionSpeed,
+                settings_.positionCorrection * std::max(sc.contact.penetration - settings_.penetrationSlop, 0.0) / dt);
             const double deltaN = (sc.bounceSpeed + bias - dot(relative, sc.contact.normal)) / kN;
             const double oldN = sc.normalImpulse;
             sc.normalImpulse = std::max(0.0, oldN + deltaN);

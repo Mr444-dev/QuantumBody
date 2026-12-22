@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <utility>
 #include <variant>
+#include <limits>
 #include <vector>
 
 namespace qb {
@@ -54,6 +55,7 @@ struct WorldSettings {
     double maxLinearSpeed{250.0};
     int workers{1};
     bool persistentContacts{};
+    double maxCorrectionSpeed{std::numeric_limits<double>::infinity()};
 };
 
 struct StepStats {
@@ -77,6 +79,12 @@ public:
     const std::vector<RigidBody>& bodies() const { return bodies_; }
     const StepStats& stats() const { return stats_; }
     const WorldSettings& settings() const { return settings_; }
+    // Contact normal points from A to B. The scalar is the final accumulated
+    // normal impulse on B during the last fixed step, including warm starts.
+    template<class Visitor>
+    void eachNormalImpulse(Visitor visit) const {
+        for (const auto& s : contacts_) visit(s.contact, s.normalImpulse);
+    }
     void resetStats() { stats_ = {}; }
 
 private:

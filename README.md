@@ -2,9 +2,19 @@
 
 **A rigid body experiment lab built with C++20, OpenMP, ASP.NET Core 10, PostgreSQL and Three.js.**
 
-[Open the 3D lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 15 second demo (MP4)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/viewport.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
+[Launch Impact Lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 19 second demo](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/impact.mp4) · [Physics and validation](docs/impact.md)
 
-[![Dynamics Lab showing a 500 sphere simulation beside the five stage CPU profile](docs/lab/viewport.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+[![Impact Lab with an interactive bridge, projectile launcher and contact force timeline](docs/lab/impact.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+
+**Remove a support and follow the load.** Click a bridge pier to launch a projectile. Select **Jump to peak** to inspect contact vectors at the strongest recorded step. The C++20 solver runs locally through WebAssembly, so each shot responds to your aim, speed and mass.
+
+I checked each structure for six seconds without firing before measuring collapse. In the bridge control the largest displacement was 4.74 cm. After the fixed regression shot, 23 of 69 blocks moved more than half a metre. [Reproduce the comparison](docs/impact.md#regression-evidence).
+
+## CPU Profiler
+
+[CPU Profiler](https://mr444-dev.github.io/QuantumBody/lab/replay.html) · [Watch the 15 second demo (MP4)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/viewport.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
+
+[![Dynamics Lab showing a 500 sphere simulation beside the five stage CPU profile](docs/lab/viewport.png)](https://mr444-dev.github.io/QuantumBody/lab/replay.html)
 
 **Follow one body.** Pause Particle field, select a sphere and scrub the timeline. The amber line traces its sampled path. The chart switches from the mean height of all 500 spheres to the selected sphere. Advance one sample at a time to inspect the landing.
 
@@ -14,7 +24,7 @@
 
 ## Should physics use four CPU threads?
 
-I built this lab to answer a scheduling question that a smooth video cannot settle. Try **Box stack** in the [public viewer](https://mr444-dev.github.io/QuantumBody/lab/), drag to orbit and inspect how much step time goes into solving contacts. Switch to **Particle field** to see how the distribution changes. Public playback uses recorded C++ runs. The local service runs new experiments and saves their metrics.
+I built this lab to answer a scheduling question that a smooth video cannot settle. Try **Box stack** in the [public viewer](https://mr444-dev.github.io/QuantumBody/lab/replay.html), drag to orbit and inspect how much step time goes into solving contacts. Switch to **Particle field** to see how the distribution changes. Public playback uses recorded C++ runs. The local service runs new experiments and saves their metrics.
 
 ![One versus four integration threads with six samples per configuration](docs/lab/threads.png)
 

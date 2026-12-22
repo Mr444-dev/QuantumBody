@@ -1,6 +1,6 @@
 # QuantumBody
 
-[Laboratorium 3D](https://mr444-dev.github.io/QuantumBody/lab/) · [Film](docs/lab/walkthrough.mp4) · [API .NET 10 i PostgreSQL](docs/lab/README.md)
+[Impact Lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Profiler CPU](https://mr444-dev.github.io/QuantumBody/lab/replay.html) · [Film](docs/lab/walkthrough.mp4) · [API .NET 10 i PostgreSQL](docs/lab/README.md)
 
 Opcja `--workers 4` uruchamia równoległą integrację w kompilacjach z OpenMP. Tryb `--persistent` dodaje przycinanie ścian pudeł i ponowne użycie impulsów normalnych.
 
