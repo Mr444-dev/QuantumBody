@@ -2,9 +2,15 @@
 
 **A rigid body experiment lab built with C++20, OpenMP, ASP.NET Core 10, PostgreSQL and Three.js.**
 
-[Open the 3D lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 27 second walkthrough (MP4)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/walkthrough.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
+[Open the 3D lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 15 second demo (MP4)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/viewport.mp4) · [Run the API](docs/lab/README.md) · [BPMN process](docs/lab/review.bpmn) · [Build native](#build)
 
-[![Dynamics Lab showing a 500 sphere simulation beside the five stage CPU profile](docs/lab/studio.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+[![Dynamics Lab showing a 500 sphere simulation beside the five stage CPU profile](docs/lab/viewport.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+
+**Follow one body.** Pause Particle field, select a sphere and scrub the timeline. The amber line traces its sampled path. The chart switches from the mean height of all 500 spheres to the selected sphere. Advance one sample at a time to inspect the landing.
+
+**Find the expensive work.** In the [recorded swarm](web/lab/swarm.metrics.json), solving contacts and sweeping bounds account for **88.6%** of measured step time together. The Pareto view ranks phases by total cost. Teal bars identify the first group to reach 80%. Amber ticks mark the cumulative share. These are totals across the run, independent of the playback cursor.
+
+[Local API and PostgreSQL walkthrough, earlier UI](docs/lab/walkthrough.mp4)
 
 ## Should physics use four CPU threads?
 
