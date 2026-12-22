@@ -1,7 +1,8 @@
 // WebAssembly adapter. Only the simulation owns body and contact state.
-#include "quantumbody/world.hpp"
+#include "fracture.hpp"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <emscripten/emscripten.h>
 
@@ -20,7 +21,23 @@ static_assert(sizeof(Pose) == 11 * sizeof(float) && sizeof(Vector) == 7 * sizeof
 std::array<Pose, capacity> poses{};
 std::array<Vector, 12> vectors{};
 std::array<float, 5> stats{};
+std::array<double, 6> phases{};
+std::array<float, 6> phaseView{};
 int projectiles = 0;
+Assembly assembly;
+static_assert(70 + 8 + Assembly::maxSplits * 3 <= capacity);
+std::array<float, 3 + Assembly::maxLinks * 3> joints{};
+void publishLinks() {
+    joints[0] = float(assembly.size);
+    joints[1] = float(assembly.broken);
+    joints[2] = float(assembly.splits);
+    for (int i = 0; i < assembly.size; i++) {
+        const auto &link = assembly.links[i];
+        joints[3 + i * 3] = float(link.a);
+        joints[4 + i * 3] = float(link.b);
+        joints[5 + i * 3] = link.broken ? -1.f : float(link.load);
+    }
+}
 
 void block(double x, double y, double z, double w, double h, double d, int material) {
     auto body = RigidBody::box({x, y, z}, {w / 2, h / 2, d / 2}, w * h * d * 3);
@@ -51,13 +68,19 @@ void snapshot() {
 } // namespace
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int prepare(int scene) {
+    if (scene < 0 || scene > 2)
+        return 0;
     WorldSettings config;
     config.persistentContacts = true;
     config.solverIterations = 40;
     config.maxCorrectionSpeed = 1.5;
     world = World(config);
     projectiles = 0;
+    assembly = {};
+    joints = {};
     stats = {};
+    phases = {};
+    phaseView = {};
     vectors = {};
     poses = {};
     world.addBody(RigidBody::box({0, -.5, 0}, {180, .5, 180}, 1, true));
@@ -93,10 +116,19 @@ EMSCRIPTEN_KEEPALIVE int prepare(int scene) {
     return int(world.bodies().size());
 }
 
+EMSCRIPTEN_KEEPALIVE int configure(int mode) {
+    if (mode < 0 || mode > 3 || world.bodies().empty() || projectiles || world.stats().steps)
+        return 0;
+    assembly.connect(world, mode);
+    publishLinks();
+    return 1;
+}
+EMSCRIPTEN_KEEPALIVE float *jointBuffer() { return joints.data(); }
 EMSCRIPTEN_KEEPALIVE int launch(double x, double y, double z, double vx, double vy, double vz, double mass) {
     const Vec3 v{vx, vy, vz}, pos{x, y, z};
-    if (projectiles >= 8 || !pos.finite() || !v.finite() || !(mass >= 1 && mass <= 30) || v.length() > 65 ||
-        pos.length() > 100 || y < .38 || world.bodies().size() >= capacity)
+    if (world.bodies().empty() || projectiles >= 8 || !pos.finite() || !v.finite() ||
+        !(mass >= 1 && mass <= 30) || v.length() > 65 || pos.length() > 100 || y < .38 ||
+        world.bodies().size() >= capacity)
         return 0;
     auto b = RigidBody::sphere(pos, .38, mass);
     b.velocity = v;
@@ -108,11 +140,16 @@ EMSCRIPTEN_KEEPALIVE int launch(double x, double y, double z, double vx, double 
     return int(id);
 }
 
-EMSCRIPTEN_KEEPALIVE void advance() {
+EMSCRIPTEN_KEEPALIVE int advance() {
+    if (world.bodies().empty())
+        return 0;
+    const auto start = std::chrono::steady_clock::now();
+    assembly.apply(world);
+    const auto applied = std::chrono::steady_clock::now();
     world.step(dt);
-    snapshot();
     vectors = {};
     world.eachNormalImpulse([](const Contact &c, double impulse) {
+        assembly.observe(c, impulse);
         if (impulse <= 0)
             return;
         const float force = float(impulse / dt);
@@ -130,7 +167,19 @@ EMSCRIPTEN_KEEPALIVE void advance() {
     const auto &s = world.stats();
     stats = {float(s.contacts), float(s.stepMilliseconds), float(s.solveMs), float(s.warmHits),
              vectors[0].force};
+    const auto beforeSplit = std::chrono::steady_clock::now();
+    assembly.fracture(world, [](unsigned id) { poses.at(id).material = 4; });
+    const double ms = std::chrono::duration<double, std::milli>(
+                          applied - start + (std::chrono::steady_clock::now() - beforeSplit))
+                          .count();
+    const double stage[] = {s.integrateMs, s.sweepMs, s.narrowMs, s.solveMs, s.validateMs, ms};
+    for (size_t i = 0; i < phases.size(); i++)
+        phaseView[i] = float(phases[i] += stage[i]);
+    publishLinks();
+    snapshot();
+    return int(world.bodies().size());
 }
+EMSCRIPTEN_KEEPALIVE float *phaseBuffer() { return phaseView.data(); }
 EMSCRIPTEN_KEEPALIVE Pose *poseBuffer() { return poses.data(); }
 EMSCRIPTEN_KEEPALIVE Vector *vectorBuffer() { return vectors.data(); }
 EMSCRIPTEN_KEEPALIVE float *statsBuffer() { return stats.data(); }

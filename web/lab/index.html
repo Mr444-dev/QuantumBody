@@ -9,7 +9,7 @@
       content="Launch a projectile at a modular bridge, inspect the collapse and measure contact forces in a live C++20 physics simulation."
     />
     <link rel="icon" href="mark.svg" />
-    <link rel="stylesheet" href="impact.css" />
+    <link rel="stylesheet" href="impact.css?v=fracture1" />
   </head>
   <body>
     <header>
@@ -47,6 +47,17 @@
           </div>
           <div id="tip" role="status">Loading physics…</div>
           <div id="badge">C++20 · WASM</div>
+          <div id="damage" aria-label="Damage summary">
+            <div>Broken joints<strong id="broken">0</strong></div>
+            <div>Split blocks<strong id="split">0</strong></div>
+            <button
+              id="links"
+              aria-pressed="false"
+              title="Link centers of connected bodies"
+            >
+              Show bonds
+            </button>
+          </div>
         </div>
         <footer>
           <div class="flex">
@@ -76,6 +87,7 @@
               preserveAspectRatio="none"
               aria-hidden="true"
             >
+              <path id="breakMarks" stroke="#ff9e59" stroke-width="3" />
               <path id="area" fill="#c6ff5117" />
               <path
                 id="line"
@@ -94,7 +106,7 @@
             />
           </div>
           <div class="flex caption">
-            <span>Strongest contact per step</span
+            <button id="firstBreak" disabled>First fracture</button
             ><button id="peak" disabled>
               Jump to peak <i data-icon="peak"></i>
             </button>
@@ -110,6 +122,17 @@
           <button data-scene="1" data-icon="wall">Wall</button>
           <button data-scene="2" data-icon="tower">Tower</button>
         </div>
+        <label class="mode"
+          >Material model<select
+            id="material"
+            title="Changing the model resets this run"
+          >
+            <option value="0">Loose blocks</option>
+            <option value="1">Brittle</option>
+            <option selected value="2">Bonded</option>
+            <option value="3">Tough</option>
+          </select></label
+        >
         <div class="flex label">
           <i data-icon="aim"></i> Launcher <span id="round">0 / 8</span>
         </div>
@@ -137,6 +160,10 @@
         <details>
           <summary>How to read the forces</summary>
           <p>
+            Switching structure or material resets the run. Cyan lines join
+            connected centers. Broken links disappear. Orange fragments are
+            simulated boxes. Small chips and dust are decorative. Orange
+            timeline ticks mark fractures. The simulation caps splits at 16.
             Each orange arrow shows the normal impulse applied to body B divided
             by 1/120 s. Length uses a log scale. Up to 12 contacts above 15 N
             are shown. The chart includes all contacts, including ground
@@ -144,6 +171,20 @@
           </p>
         </details>
       </aside>
+      <article id="analysis">
+        <div>
+          <small>RUN ANALYSIS</small>
+          <h2>Where time goes</h2>
+          <p id="cost">Fire a shot to measure CPU time.</p>
+          <p>
+            Teal bars identify the smallest group reaching 80% of measured work.
+            Amber ticks show the cumulative share. Browser timer precision
+            varies.
+          </p>
+          <button id="save" disabled>Export run CSV ↓</button>
+        </div>
+        <div id="ranking"></div>
+      </article>
     </main>
     <div class="credits">
       <a href="../index.html">Classic viewer &amp; CSV ↗</a
@@ -155,6 +196,6 @@
     <script type="importmap">
       { "imports": { "three": "./three.js" } }
     </script>
-    <script type="module" src="impact.js"></script>
+    <script type="module" src="impact.js?v=fracture1"></script>
   </body>
 </html>

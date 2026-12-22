@@ -29,3 +29,5 @@ jobs:
           node-version: 22
       - name: Check published WebAssembly scenes and contact telemetry
         run: node tools/check-impact.mjs
+      - name: Verify fracture controls and bonded impacts
+        run: node tools/check-fracture.mjs

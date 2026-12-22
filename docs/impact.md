@@ -1,10 +1,12 @@
-# Impact Lab
+# Impact Lab | Loose block baseline
 
 [Launch in a browser](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the run](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/impact.mp4) · [C++ scene adapter](../src/impact.cpp)
 
+Select **Loose blocks** to reproduce this baseline. The current default is **Bonded**. See [fracture and connections](fracture.md) for connected presets.
+
 ## A controlled collapse
 
-The experiment asks whether a modular structure can settle on its own and then lose support after a local impact. Each piece is a separate rigid body. The simulation computes the motion of the blocks. No collapse animation, trigger volume or scheduled destruction is involved.
+The baseline experiment asks whether a modular structure can settle on its own and then lose support after a local impact. Each piece is a separate rigid body. The simulation computes the motion of the blocks. No collapse animation, trigger volume or scheduled destruction is involved.
 
 1. Select the bridge. Click a pier to aim and fire, or press **F** to fire at the reticle. Drag to orbit and scroll to zoom.
 2. Select **Jump to peak**. The orange label shows the largest normal contact force in that step. Advance one step at a time or play at 0.1×.

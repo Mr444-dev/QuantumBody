@@ -1,4 +1,5 @@
 #include "quantumbody/scenes.hpp"
+#include "../src/fracture.hpp"
 
 #include <algorithm>
 #include <array>
@@ -170,9 +171,51 @@ void persistentFace() {
     check(world.stats().warmHits == 0 && world.stats().contacts == 0, "separation clears cache");
 }
 
+void fractureConservation() {
+    qb::World world;
+    world.addBody(qb::RigidBody::box({0,-1,0}, {8,1,8}, 1, true));
+    auto parent = qb::RigidBody::box({0,2,0}, {1,2,1}, 12);
+    parent.velocity = {3,4,5};
+    parent.angularVelocity = {0,0,2};
+    world.addBody(parent);
+    world.addBody(qb::RigidBody::box({2,2,0}, {1,2,1}, 12));
+    qb::Assembly assembly;
+    assembly.connect(world, 2);
+    check(assembly.size == 1, "one shared face");
+    world.bodies()[1].velocity = {};
+    world.bodies()[1].angularVelocity = {};
+    world.bodies()[2].position.x += 0.01;
+    assembly.apply(world);
+    const auto f1 = world.bodies()[1].force;
+    const auto f2 = world.bodies()[2].force;
+    check(f1.x > 0 && (f1 + f2).length() < 1e-10, "bond restores separation with balanced forces");
+    world.bodies()[1].velocity = parent.velocity;
+    world.bodies()[1].angularVelocity = parent.angularVelocity;
+    assembly.observe({1,0}, 47);
+    assembly.fracture(world, [](unsigned){});
+    check(assembly.splits == 0, "subthreshold impulse leaves the block intact");
+    assembly.observe({1,0}, 48);
+    double mass = 0, angularZ = 0;
+    qb::Vec3 momentum{}, centroid{};
+    assembly.fracture(world, [&](unsigned id){
+        const auto& b = world.bodies()[id];
+        const double m = 1 / b.inverseMass;
+        mass += m;
+        centroid += b.position*m;
+        momentum += b.velocity*m;
+        angularZ += qb::cross(b.position-parent.position,b.velocity*m).z
+                  + b.angularVelocity.z/b.inverseInertiaLocal.z;
+    });
+    check(assembly.splits==1 && assembly.broken==1, "fracture disconnects the joint");
+    check(std::abs(mass-12)<1e-10 && (centroid/12-parent.position).length()<1e-10, "mass and center");
+    check((momentum-parent.velocity*12).length()<1e-10, "linear momentum");
+    check(std::abs(angularZ-2/parent.inverseInertiaLocal.z)<1e-10, "angular momentum around Z");
+}
+
 struct Suite { std::string_view name; void (*run)(); };
 constexpr std::array suites{
     Suite{"core", core},
+    Suite{"fracture", fractureConservation},
     Suite{"persistent_stack", persistentStack},
     Suite{"persistent_face", persistentFace},
     Suite{"determinism", determinism},

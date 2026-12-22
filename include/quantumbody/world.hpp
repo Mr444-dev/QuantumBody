@@ -85,6 +85,8 @@ public:
     void eachNormalImpulse(Visitor visit) const {
         for (const auto& s : contacts_) visit(s.contact, s.normalImpulse);
     }
+    // Discard cached anchors after replacing a shape at an existing body ID.
+    void invalidateContactCache() { contacts_.clear(); previous_.clear(); }
     void resetStats() { stats_ = {}; }
 
 private:

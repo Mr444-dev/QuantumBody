@@ -2,13 +2,19 @@
 
 **A rigid body experiment lab built with C++20, OpenMP, ASP.NET Core 10, PostgreSQL and Three.js.**
 
-[Launch Impact Lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 19 second demo](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/impact.mp4) · [Physics and validation](docs/impact.md)
+[Launch Impact Lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 20 second demo](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/fracture.mp4) · [Model and limits](docs/fracture.md) · [Raw results](docs/lab/fracture.csv)
 
-[![Impact Lab with an interactive bridge, projectile launcher and contact force timeline](docs/lab/impact.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+[![A loaded bridge support splits into simulated fragments in QuantumBody](docs/lab/fracture.png)](https://mr444-dev.github.io/QuantumBody/lab/)
 
-**Remove a support and follow the load.** Click a bridge pier to launch a projectile. Select **Jump to peak** to inspect contact vectors at the strongest recorded step. The C++20 solver runs locally through WebAssembly, so each shot responds to your aim, speed and mass.
+## Can a structure lose connections without breaking a block?
 
-I checked each structure for six seconds without firing before measuring collapse. In the bridge control the largest displacement was 4.74 cm. After the fixed regression shot, 23 of 69 blocks moved more than half a metre. [Reproduce the comparison](docs/impact.md#regression-evidence).
+Yes. In the fixed shot experiment the **Tough** tower lost nine joints while all 36 blocks stayed intact. The same projectile split seven blocks in **Bonded** mode. To see the difference, enable **Show bonds**, press **F** and jump to **First fracture**. You can scrub the impact, inspect forces and export a step trace.
+
+![Broken joints and split blocks for three structures and three strength presets](docs/lab/comparison.png)
+
+The experiment uses breakable point connections and a single generation of box subdivision. Thresholds are synthetic. Each configuration has one fixed shot and a six second control without a projectile. The brittle wall and tower reached the split limit.
+
+[Connection graph and equations](docs/fracture.md) · [C++ implementation](src/fracture.hpp) · [Baseline loose blocks](docs/impact.md)
 
 ## CPU Profiler
 
@@ -108,7 +114,7 @@ The [scene factory](src/scenes.cpp) defines the initial conditions. [World](src/
 - Iterative sequential impulses for normal response and Coulomb friction, including angular impulse response and penetration bias.
 - Deterministic built-in `stack`, `swarm`, and `drop` scenes, plus a `failure-lab` stress scene.
 - JSON trajectory export, CSV per-step metrics, and an offline isometric replay viewer.
-- Nine CTest suites cover face persistence, full stack stability, core integration, determinism, sphere/floor and box/floor contacts, box-stack stability, deep sphere-inside-OBB recovery, and zero allocations after warm-up.
+- Ten CTest suites cover fracture conservation, face persistence, full stack stability, core integration, determinism, sphere/floor and box/floor contacts, box-stack stability, deep sphere-inside-OBB recovery, and zero allocations after warm-up.
 - `World::step()` retains broad-phase proxy, candidate-pair, and solver-contact buffers between calls. A replacement global C++ allocation probe confirms zero `operator new` calls for a warmed, stable workload.
 - GitHub Actions build and test workflow on Windows and Ubuntu.
 
