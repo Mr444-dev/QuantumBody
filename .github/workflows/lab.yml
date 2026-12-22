@@ -14,7 +14,7 @@ jobs:
       - name: Build and verify
         run: |
           docker compose up -d --build
-          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:5187/api/runs
+          curl --retry 12 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:5187/api/runs
           python tools/check_api.py
       - if: always()
         run: docker compose down -v

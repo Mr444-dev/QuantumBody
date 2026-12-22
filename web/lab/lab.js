@@ -39,7 +39,7 @@ function draw(now){
   if(playing) time=(time+Math.min(now-last,100)*Number(el('speed').value)/1000)%5
   last=now
   controls.update()
-  if(!data)return
+  if(!data || el('run').disabled)return
   const idx=Math.min(60,time*12), a=data.frames[Math.floor(idx)], b=data.frames[Math.ceil(idx)]
   const t=idx%1
   for(let i=1;i<data.bodies.length;i++){
@@ -145,6 +145,7 @@ async function historyList(){
 el('run').onclick=async()=>{
   const version=++request
   el('run').disabled=true
+  play(false)
   el('message').textContent='Solving 600 steps…'
   try{
     const spec={scene:el('scene').value,workers:Number(el('threads').value),persistent:el('warm').checked}

@@ -93,7 +93,7 @@ void printHelp() {
               << "  --dt SECONDS                          Fixed step (default: 1/120)\n"
               << "  --count N                             Swarm particle count (default: 240)\n"
               << "  --seed N                              Reproducible scene seed (default: 7)\n"
-              << "  --iterations N                        Sequential-impulse iterations (default: 10)\n"
+              << "  --iterations N                        Sequential-impulse iterations (10, persistent stack 24)\n"
               << "  --trajectory FILE                     Write replay JSON for the viewer\n"
               << "  --record-every N                      Save every Nth simulation step (default: 4)\n"
               << "  --csv FILE                            Write per-step timing and contact CSV\n";
