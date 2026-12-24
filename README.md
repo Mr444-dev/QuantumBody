@@ -1,14 +1,29 @@
 # QuantumBody
 
-**A rigid body experiment lab built with C++20, OpenMP, ASP.NET Core 10, PostgreSQL and Three.js.**
+**C++20 · OpenMP · ASP.NET Core 10 · Three.js**
 
-[Launch Impact Lab](https://mr444-dev.github.io/QuantumBody/lab/) · [Watch the 20 second demo](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/fracture.mp4) · [Model and limits](docs/fracture.md) · [Raw results](docs/lab/fracture.csv)
+**Did the block break, or did its joint give way?** I track both events separately. In one fixed shot, the tower lost nine joints while all 36 blocks stayed intact.
 
-[![A loaded bridge support splits into simulated fragments in QuantumBody](docs/lab/fracture.png)](https://mr444-dev.github.io/QuantumBody/lab/)
+[**Launch Impact Lab ↗**](https://mr444-dev.github.io/QuantumBody/lab/) · [**Download MP4 · 20 s · Fracture test**](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/fracture.mp4) · [Case study](https://portfolio.michaelrusinek.workers.dev/work/quantumbody/) · [Architecture](#from-a-request-to-a-replay) · [Raw data](docs/lab/fracture.csv)
 
-## Can a structure lose connections without breaking a block?
+[![Pier tower splitting in the Bonded preset](docs/overview/impact.gif)](https://raw.githubusercontent.com/Mr444-dev/QuantumBody/main/docs/lab/fracture.mp4)
 
-Yes. In the fixed shot experiment the **Tough** tower lost nine joints while all 36 blocks stayed intact. The same projectile split seven blocks in **Bonded** mode. To see the difference, enable **Show bonds**, press **F** and jump to **First fracture**. You can scrub the impact, inspect forces and export a step trace.
+## How it works
+
+<a href="docs/lab/fracture.csv">
+  <picture>
+    <source media="(max-width: 700px)" srcset="docs/overview/mobile.svg">
+    <img width="100%" src="docs/overview/overview.svg" alt="Fixed shot to Solver to Replay. Tower block splits. Same shot · synthetic thresholds. Brittle 16, Bonded 7, Tough 0.">
+  </picture>
+</a>
+
+The chart counts **split blocks** only. The zero in Tough mode still leaves nine broken joints. In the interactive lab select the tower, enable **Show bonds**, then fire. These thresholds describe the model and cannot predict structural safety.
+
+**Read the code** · [C++ model](src/fracture.hpp) · [Browser experiment](web/lab/fracture.js) · [Regression checks](tools/check-fracture.mjs) · [Equations](docs/fracture.md)
+
+## Reproduce the comparison
+
+The preview shows the **Bonded** tower. In the fixed shot comparison, seven blocks split in that mode. To see the difference, enable **Show bonds**, press **F** and jump to **First fracture**. You can scrub the impact, inspect forces and export a step trace.
 
 ![Broken joints and split blocks for three structures and three strength presets](docs/lab/comparison.png)
 
