@@ -13,6 +13,8 @@ for (let scene = 0; scene < 3; scene++) {
   for (const shoot of [false, true]) {
     const n = sim._prepare(scene);
     const initial = positions(n);
+    assert(n > 1 && initial.length === n * 11);
+    assert(initial.every(Number.isFinite));
     let peak = 0,
       maxUnforced = 0;
     if (shoot)
@@ -22,6 +24,7 @@ for (let scene = 0; scene < 3; scene++) {
       );
     for (let i = 0; i < 720; i++) {
       sim._advance();
+      assert(positions(n).every(Number.isFinite), "Nonfinite body pose");
       const values = stats();
       assert(values.every(Number.isFinite));
       const vectorStart = sim._vectorBuffer() / 4;
