@@ -125,8 +125,17 @@ for (let i = 0; i < pos.count; i++) {
 const panel = document.createElement("canvas");
 panel.width = panel.height = 512;
 const paint = panel.getContext("2d");
-paint.fillStyle = "#fafafa";
-paint.fillRect(0, 0, 512, 512);
+// Generate the base layer before painting details. Canvas readback can
+// throw InvalidStateError in Safari and must never gate WebAssembly startup.
+let seed = 144;
+const grain = paint.createImageData(panel.width, panel.height);
+for (let i = 0; i < grain.data.length; i += 4) {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  const shade = 250 - (seed >>> 24) / 12;
+  grain.data[i] = grain.data[i + 1] = grain.data[i + 2] = shade;
+  grain.data[i + 3] = 255;
+}
+paint.putImageData(grain, 0, 0);
 paint.strokeStyle = "#a5a9ac";
 paint.lineWidth = 4;
 paint.strokeRect(6, 6, 500, 500);
@@ -146,14 +155,6 @@ for (const x of [36, 476])
   }
 paint.fillStyle = "#9ca5a9";
 for (let i = 0; i < 6; i++) paint.fillRect(211 + i * 16, 458, 8, 16);
-let seed = 144;
-const grain = paint.getImageData(0, 0, 512, 512);
-for (let i = 0; i < grain.data.length; i += 4) {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  const shade = (seed >>> 24) / 12;
-  for (let j = 0; j < 3; j++) grain.data[i + j] -= shade;
-}
-paint.putImageData(grain, 0, 0);
 const texture = new T.CanvasTexture(panel);
 texture.colorSpace = T.SRGBColorSpace;
 texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
